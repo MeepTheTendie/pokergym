@@ -21,7 +21,10 @@ function loadImage(src) {
   img.src = new URL(src, import.meta.url).href;
   const promise = new Promise((resolve, reject) => {
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.onerror = () => {
+      cache.delete(src);
+      reject(new Error(`Failed to load ${src}`));
+    };
   });
   cache.set(src, promise);
   return promise;
@@ -36,8 +39,11 @@ export function drawArt(canvas, id) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, size, size);
+  const seq = (canvas._drawSeq = (canvas._drawSeq || 0) + 1);
   const src = TRAINER_FILES[id] ?? MASTER_FILES[id] ?? TRAINER_FILES.grinder;
   loadImage(src).then((img) => {
+    if (canvas._drawSeq !== seq) return;
+    ctx.clearRect(0, 0, size, size);
     const scale = Math.min(240 / img.naturalWidth, 250 / img.naturalHeight);
     const w = Math.round(img.naturalWidth * scale);
     const h = Math.round(img.naturalHeight * scale);

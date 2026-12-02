@@ -1,5 +1,5 @@
 import { readBackup, writeBackup } from '../src/rpg/backup.js';
-import { feedbackDraft } from './feedback.js?v=no-pricing-1';
+import { feedbackDraft } from './feedback.js';
 import { SUIT_GLYPH, SUIT_NAME, rankLabel, cardLabel } from '../src/cards.js';
 import { CATEGORY_LABEL, evaluate5 } from '../src/evaluate.js';
 import {
@@ -29,7 +29,7 @@ import {
   dailyKey, dailyPlan, dailyNumber, seededRng as dailySeedRng, DAILY_HANDS, dayGap,
   DAILY_GAME_LABEL, dailySummary, dailySession, formatDailyCountdown,
 } from '../src/rpg/daily.js';
-import { parseEntryParams, isSharedDayCurrent, cleanEntrySearch, buildDailyShareText, shareUrl, inviteUrl, newShareId } from '../src/rpg/links.js';
+import { parseEntryParams, isSharedDayCurrent, cleanEntrySearch, buildDailyShareText, shareUrl, newShareId } from '../src/rpg/links.js';
 import { keyAction, shouldIgnoreKey } from '../src/rpg/keys.js';
 import { battleMessage } from '../src/rpg/battle-copy.js';
 import { createAnalytics } from '../src/rpg/analytics.js';
@@ -39,7 +39,8 @@ import { revealDelta } from '../src/ui/reveal.js';
 import { resultPerDollar, returnPerDollar, perDollarShort, blackjackCorrection } from '../src/ui/ev-copy.js';
 import { restorePro, proStatus } from '../src/rpg/pro.js';
 import { drawArt, drawTrainerBack } from './characters.js';
-import audio from './audio.js?v=20261017-vegas1';
+import { vpKickoff, vpBestFor } from './vp-worker-client.js';
+import audio from './audio.js';
 import haptics from './haptics.js';
 import { pushSupported, currentSubscription, enablePush, disablePush } from './push.js';
 
@@ -103,37 +104,10 @@ const activePaytable = () =>
 let handDone = false;
 let acted = false; // the player has made a decision this hand (reveals the coach meter)
 let autoAdvanceTimer = null;
+let recapInstallListener = null;
 
-// Off-main-thread video-poker coach. Kicked off on deal; result lands on
-// round.vpBest when ready. Falls back to a synchronous compute if the worker
-// is unavailable or the player acts before it finishes.
-let vpWorker = null;
-function getVpWorker() {
-  if (vpWorker) return vpWorker;
-  try { vpWorker = new Worker(new URL('./vp-coach-worker.js', import.meta.url), { type: 'module' }); }
-  catch { vpWorker = null; }
-  return vpWorker;
-}
-function vpKickoff(round) {
-  const w = getVpWorker();
-  if (!w || !round) { if (round) round.vpBest = null; return; }
-  round.vpBest = undefined; // pending
-  const jobId = (round._vpJobId = Math.random().toString(36).slice(2));
-  const handler = (event) => {
-    if (event.data?.id !== jobId) return;
-    w.removeEventListener('message', handler);
-    if (round._vpJobId !== jobId) return;
-    if (event.data?.result) round.vpBest = event.data.result;
-    else round.vpBest = null;
-  };
-  w.addEventListener('message', handler);
-  try { w.postMessage({ id: jobId, hand: round.hand, variantId: round.variantId }); }
-  catch { round.vpBest = null; }
-}
 function vpBest() {
-  const cached = round?.vpBest;
-  if (cached && cached.holds) return cached;
-  return bestHold(round.hand, { variant: round.variantId });
+  return vpBestFor(round);
 }
 let firstDecisionStart = 0;   // performance.now() when the session's first hand was dealt
 let firstDecisionEmitted = false;
@@ -210,7 +184,7 @@ function trackDecision(action) {
     analytics.decisionMade(handToken(), { handIndex: handNumber, action, mode: handMode() });
   }
 }
-if (['ref', 'd', 'daily', 'pro'].some(k => new URLSearchParams(location.search).has(k))) {
+if (['ref', 'd', 'daily', 'sh', 'pro'].some(k => new URLSearchParams(location.search).has(k))) {
   try { history.replaceState(history.state, '', location.pathname + cleanEntrySearch(location.search) + location.hash); } catch {}
 }
 
@@ -256,6 +230,8 @@ el('btnConfirmRestore').onclick = () => {
     localStorage.setItem(SAVE_KEY, serialize(restored));
     el('saveStatus').hidden = true;
     profile = restored; pendingRestore = null; round = null; shortSession = false;
+    dailyMode = false; dailyRun = null; awaitingBadge = false; drillMode = null; drillHands = null;
+    cancelAutoAdvance(); clearFirstNudge();
     el('btnConfirmRestore').hidden = true;
     el('btnContinue').disabled = false;
     el('btnContinue').hidden = false;
@@ -284,6 +260,16 @@ const AMBIENT = {
 };
 
 function show(id) {
+  if (id !== 'scr-battle') {
+    cancelAutoAdvance();
+    clearFirstNudge();
+    for (const tid of ['masterLine', 'lessonText']) {
+      const node = el(tid);
+      if (node?._typer) { clearInterval(node._typer); node._typer = null; }
+    }
+    dailyMode = false;
+    dailyRun = null;
+  }
   for (const s of document.querySelectorAll('.screen')) s.hidden = true;
   el(id).hidden = false;
   el('btnMap').hidden = !['scr-battle', 'scr-lesson', 'scr-class'].includes(id) || !profile;
@@ -1002,11 +988,11 @@ function renderMap() {
     const open = canBattle(profile, gym.id) || canPractice(profile, gym.id);
     if (!open) {
       // The gym track is locked until the previous badge is earned, but free
-      // practice is always available from the home page, so never strand the
-      // player on a disabled button.
+      // practice is always available. Use a relative ?practice= link so it
+      // works on both /web/ and nested portable itch.io subpaths without 404.
       const a = document.createElement('a');
       a.className = 'gym-link locked';
-      a.href = `/web/?practice=${gym.game}`;
+      a.href = `?practice=${gym.game}`;
       a.dataset.gym = gym.id;
       const nameSpan = document.createElement('span'); nameSpan.textContent = gym.name;
       const labelSmall = document.createElement('small'); labelSmall.textContent = TRAINING_LABEL[gym.game];
@@ -1834,7 +1820,10 @@ function setControls() {
   el('rowBet').hidden = gameId !== 'baccarat' || handDone;
   el('rowPick').hidden = gameId !== 'holdem' || handDone;
   const battleActionBar = document.querySelector('.battle-action-bar');
-  if (battleActionBar) battleActionBar.hidden = handDone;
+  if (battleActionBar) {
+    battleActionBar.hidden = handDone || (!vp && dailyMode);
+    battleActionBar.classList.toggle('is-vp-bar', vp);
+  }
   el('btnAsk').disabled = handDone;
   // The daily drill is scored as a clean read: no coach, so nobody can farm the
   // streak by copying answers. Hide it after a hand so a dead disabled control
@@ -1884,7 +1873,7 @@ function updateBattlePips() {
   if (!pips.length) return;
   let done = 0;
   if (dailyMode && dailyRun) done = dailyRun.index;
-  else if (shortSession) done = profile?.activeSession?.played ?? 0;
+  else if (shortSession) done = profile?.activeSession?.played ?? SESSION_HANDS;
   else done = Math.min(handsWon ?? 0, pips.length);
   pips.forEach((pip, i) => pip.classList.toggle('done', i < done));
 }
@@ -1954,12 +1943,13 @@ function scheduleFirstNudge() {
   firstNudgeTimer = setTimeout(() => {
     firstNudgeTimer = null;
     // Re-check at fire time: the hand can settle, or a decision can land, first.
+    if (el('scr-battle').hidden) return;
     if (handNumber !== 1 || handDone || decisionsThisHand > 0) return;
     if (document.visibilityState !== 'visible') return;
     const copy = {
       blackjack: 'Tap Hit, Stand, Double, or Split.',
       videopoker: 'Tap the cards you want to keep, then press Draw.',
-      baccarat: 'Pick Banker, Player, or Tie.',
+      baccarat: round?.quiz && round.quiz.type !== 'select' ? 'Pick an answer below.' : 'Pick Banker, Player, or Tie.',
       holdem: 'Tap your best five, then press Confirm five.',
     }[gameId];
     if (!copy) return;
@@ -2219,7 +2209,7 @@ function settleHand({ optimal, difficulty, line, review, why }) {
     if (!el('coachPanel').hidden) return;
     autoAdvanceTimer = setTimeout(() => {
       autoAdvanceTimer = null;
-      if (!handDone || awaitingBadge || dailyMode) return;
+      if (el('scr-battle').hidden || !handDone || awaitingBadge || dailyMode) return;
       if (!el('coachPanel').hidden) return;
       el('btnNext').click();
     }, 3000);
@@ -2258,11 +2248,15 @@ function floatText(text, cls) {
 function flashScene(optimal) {
   const scene = document.querySelector('#scr-battle .scene');
   if (!scene) return;
+  if (scene._flashTimer) { clearTimeout(scene._flashTimer); scene._flashTimer = null; }
   const cls = optimal ? 'flash-ok' : 'shake';
   scene.classList.remove('flash-ok', 'shake');
   void scene.offsetWidth; // restart the animation if it is already applied
   scene.classList.add(cls);
-  setTimeout(() => scene.classList.remove(cls), 520);
+  scene._flashTimer = setTimeout(() => {
+    scene._flashTimer = null;
+    scene.classList.remove(cls);
+  }, 520);
 }
 
 // A five-hand session ends with a compact recap: the score, the best streak
@@ -2340,6 +2334,7 @@ function renderSessionSummary(session, daily = null) {
   if (results.length > 0) {
     const grid = document.createElement('p');
     grid.className = 'session-grid';
+    grid.setAttribute('role', 'img');
     grid.setAttribute('aria-label', `${correct} of ${results.length} decisions correct`);
     grid.textContent = results.map(ok => ok ? '🟩' : '🟥').join('');
     box.appendChild(grid);
@@ -2495,11 +2490,17 @@ function renderSessionSummary(session, daily = null) {
       pushStatus.textContent = message;
       pushStatus.className = `reminder-status${message ? ' is-visible' : ''}${tone ? ` ${tone}` : ''}`;
     };
+    let pushInteracted = false;
     remind.onclick = async () => {
-      const existing = await currentSubscription();
+      pushInteracted = true;
       remind.disabled = true;
-      const result = existing ? await disablePush() : await enablePush();
-      remind.disabled = false;
+      let result = 'error';
+      try {
+        const existing = await currentSubscription();
+        result = existing ? await disablePush() : await enablePush();
+      } finally {
+        remind.disabled = false;
+      }
       window.trackEvent?.('push_opt_in', { result, surface: 'recap' });
       if (result === 'subscribed') {
         setPushState(true, `Reminders are on. Your next one arrives ${nextReminderLabel()}.`, 'is-on');
@@ -2514,7 +2515,9 @@ function renderSessionSummary(session, daily = null) {
       }
     };
     currentSubscription().then(sub => {
-      if (sub) setPushState(true, `Reminders are on. Your next one arrives ${nextReminderLabel()}.`, 'is-on');
+      if (sub && !pushInteracted && remind.isConnected) {
+        setPushState(true, `Reminders are on. Your next one arrives ${nextReminderLabel()}.`, 'is-on');
+      }
     });
     pushBox.append(pushTitle, pushCopy, remind, pushStatus);
     reminders.appendChild(pushBox);
@@ -2607,7 +2610,11 @@ function renderSessionSummary(session, daily = null) {
       };
       box.appendChild(installBtn);
       // Reveal the button later if the browser fires beforeinstallprompt.
+      if (recapInstallListener) {
+        window.removeEventListener('beforeinstallprompt', recapInstallListener);
+      }
       const syncInstall = () => { installBtn.hidden = !existing || existing.hidden; };
+      recapInstallListener = syncInstall;
       window.addEventListener('beforeinstallprompt', syncInstall, { once: false });
     }
     if (!appInstalledListenerAttached) {
@@ -2737,11 +2744,14 @@ function doDraw() {
     chosen: 'Hold ' + (round.hand.filter((_, i) => round.holds[i]).map(cardLabel).join(' ') || 'none'),
     correction: 'Hold ' + (round.hand.filter((_, i) => best.holds[i]).map(cardLabel).join(' ') || 'none') + `. Average return: ${returnPerDollar(best.ev)} on this pay table.`,
   };
+  // Snapshot dealt hand before drawRound() replaces discarded slots so tied
+  // optimal holds always explain the dealt cards that were held, not draws.
+  const dealtHand = round.hand.slice();
   // The pay table lists the average return per hand. The draw result is shown
   // for learning; the decision score comes from the hold, not the payout.
   drawRound(round);
   round.holdBest = optimal;
-  const keptBest = round.hand.filter((_, i) => best.holds[i]);
+  const keptBest = dealtHand.filter((_, i) => (optimal ? round.holds[i] : best.holds[i]));
   settleHand({
     optimal,
     difficulty: handDifficulty(round.result),
@@ -3123,14 +3133,14 @@ async function handleProRestoreRequest(email) {
       if (status) status.textContent = 'The unlock code could not be verified on this device.';
       return;
     }
-    profile = updated;
+    profile = { ...profile, pro: updated.pro };
     save();
     const st = proStatus(profile);
     window.trackEvent?.('pro_unlocked', { tier: st.tier, exp: st.exp });
     if (status) status.textContent = st.tier === 'lifetime'
       ? 'Gym Pro is unlocked on this device (lifetime).'
       : 'Gym Pro is unlocked on this device.';
-    renderMap();
+    if (!el('scr-map').hidden) renderMap();
   } catch {
     if (status) status.textContent = 'Restore failed. Check your connection and try again.';
   } finally {
@@ -3194,6 +3204,8 @@ function startFromEntry() {
   const cleanup = () => {
     clearTimer();
     document.removeEventListener('pointerdown', onInput, true);
+    document.removeEventListener('touchstart', onInput, true);
+    document.removeEventListener('click', onInput, true);
     document.removeEventListener('keydown', onInput, true);
     document.removeEventListener('visibilitychange', scheduleStart);
   };

@@ -132,7 +132,7 @@
 <section id="scr-class" class="screen" hidden>
   <div class="window">
     <h2>Choose your playing style</h2>
-    <p class="hint" style="margin:0 0 10px;">Your style decides the first game you play and which stat starts strongest. You can change it later.</p>
+    <p class="hint" style="margin:0 0 10px;">Your style decides the first game you play and which stat starts strongest. Switching styles later starts a fresh save.</p>
     <div class="class-grid" id="classGrid"></div>
   </div>
   <div class="window" id="classDetail" hidden>
@@ -174,7 +174,7 @@
   </div>
 
   <div class="world-panel">
-    <div class="world-heading"><h2>Choose a game</h2><span>Play five hands. Earn the badge.</span></div>
+    <div class="world-heading"><h2>Choose a game</h2><span>Pass 7 of 10 hands to earn each badge, or practice any game free.</span></div>
     <div class="overworld"><div id="gymList"></div></div>
     <p class="map-caption">Pick any game. The coach explains the best play as you go.</p>
   </div>
@@ -273,7 +273,7 @@
       <h2>Restore Gym Pro</h2>
       <p class="hint">Enter the Ko-fi email you used at checkout. This device will fetch your signed unlock code, verify it locally, and turn Pro on. No account or password is created.</p>
       <label for="proRestoreEmail">Ko-fi email</label>
-      <input id="proRestoreEmail" type="email" autocomplete="email" placeholder="you@example.com">
+      <input id="proRestoreEmail" type="email" autocomplete="email" placeholder="you@example.com" style="width:100%;max-width:100%;">
       <div class="row"><button id="btnProRestore" type="button">Restore Pro</button></div>
       <p id="proRestoreStatus" class="hint" role="status"></p>
     </div>
@@ -440,8 +440,8 @@
 </main>
 </div>
 <script src="posthog-loader.js"></script>
-<script type="module" src="sound-controls.js?v=20261017-vegas1"></script>
-<script type="module" src="app.js?v=20261018-analytics1"></script>
+<script type="module" src="sound-controls.js"></script>
+<script type="module" src="app.js"></script>
 <script type="module" src="offline.js"></script>
 </body>
 </html>

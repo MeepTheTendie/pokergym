@@ -10,8 +10,8 @@ test('coach meter stays neutral before an action or coach request', () => {
   // after a hit the next decision is still the player's call (playtest
   // 2026-11-14).
   assert.match(src, /if \(!coachedHand\) \{\s*\n\s*el\('handGrade'\)\.textContent = 'Your call'/);
-  assert.match(src, /if \(!handDone && !coachedHand && !acted\) \{\s*\n\s*el\('handGrade'\)\.textContent = 'Your call'/);
-  assert.match(src, /if \(!handDone && !coachedHand && !acted\) \{\s*\n\s*el\('handGrade'\)\.textContent = 'Your call'/);
+  const gatedCount = (src.match(/if \(!handDone && !coachedHand && !acted\) \{\s*\n\s*el\('handGrade'\)\.textContent = 'Your call'/g) || []).length;
+  assert.ok(gatedCount >= 3, `expected >= 3 gated coach-meter checks (video poker, baccarat, hold'em), got ${gatedCount}`);
 });
 
 test("hold'em grade reads Your call before Confirm five", () => {

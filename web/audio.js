@@ -828,13 +828,23 @@ export function status() {
   };
 }
 
-// Keep the loop honest when the tab is backgrounded: AudioContext pauses with
-// it, so on return `nextTime` is still valid and nothing needs rewinding.
+// Keep the loop honest when the tab is backgrounded: pause both AudioContext
+// and the 40 Hz sequencer interval while hidden, then resume without rewinding.
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
-    if (document.hidden) ctx.suspend().catch(() => {});
-    else if (unlocked && !muted) unlock();
+    if (document.hidden) {
+      if (timer) { clearInterval(timer); timer = null; }
+      ctx.suspend().catch(() => {});
+    } else if (unlocked && !muted) {
+      ctx.resume().then(() => {
+        if (song && !timer) {
+          nextTime = ctx.currentTime + 0.06;
+          timer = setInterval(tick, TICK_MS);
+          tick();
+        }
+      }).catch(() => {});
+    }
   });
 }
 
