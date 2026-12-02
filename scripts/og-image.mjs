@@ -1,19 +1,16 @@
 // Reproducibly renders web/og.png (1200x630 link-preview image).
 //   node scripts/og-image.mjs
-// Renders over a served http origin (not file://) so the Press Start 2P
-// @font-face loads, waits for document.fonts.ready, and refuses to write a
-// blank image: it checks the font really loaded and samples the rendered
-// pixels of the card row and the green/red grid.
-import { spawn } from 'node:child_process';
+// Renders over a served http origin (not file://) so the Sora @font-face loads,
+// waits for document.fonts.ready, and refuses to write a blank image: it checks
+// the font really loaded and samples pixels of the card row and green/red grid.
 import { createServer } from 'node:http';
-import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, writeFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import path from 'node:path';
+import { launchChromium } from './lib/chromium.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const PORT = 9335;
 const BG = [0x14, 0x12, 0x1c];
 
 const html = `<!doctype html>
@@ -52,34 +49,35 @@ const server = createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-const browser = process.env.CHROME_BIN ?? 'chromium';
-const profileDir = await mkdtemp(path.join(tmpdir(), 'pokergym-og-'));
-const chrome = spawn(browser, ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
-  '--hide-scrollbars', `--user-data-dir=${profileDir}`, `--remote-debugging-port=${PORT}`, 'about:blank'], { stdio: 'ignore' });
-
+const browser = await launchChromium({ extraArgs: ['--hide-scrollbars'] });
 let ws; let msgId = 0; const pending = new Map();
-const send = (method, params = {}) => { const id = ++msgId; ws.send(JSON.stringify({ id, method, params })); return new Promise((res, rej) => pending.set(id, { res, rej })); };
+const send = (method, params = {}) => {
+  const id = ++msgId;
+  ws.send(JSON.stringify({ id, method, params }));
+  return new Promise((res, rej) => pending.set(id, { res, rej }));
+};
 const evaluate = async (expression) => {
   const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval error');
   return r.result.value;
 };
 try {
-  let wsUrl;
-  for (let i = 0; i < 80 && !wsUrl; i++) {
-    try { wsUrl = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(x => x.type === 'page')?.webSocketDebuggerUrl; } catch {}
-    if (!wsUrl) await sleep(250);
-  }
-  if (!wsUrl) throw new Error('Chromium did not start (set CHROME_BIN if it is not on PATH as chromium)');
-  ws = new WebSocket(wsUrl);
-  await new Promise(r => { ws.onopen = r; });
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const { res, rej } = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(m.error.message)) : res(m.result); } };
+  ws = new WebSocket(browser.page.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id && pending.has(m.id)) {
+      const { res, rej } = pending.get(m.id);
+      pending.delete(m.id);
+      m.error ? rej(new Error(m.error.message)) : res(m.result);
+    }
+  };
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `${origin}/og.html` });
   for (let i = 0; i < 100 && await evaluate('document.readyState') !== 'complete'; i++) await sleep(50);
   await evaluate('document.fonts.ready.then(() => true)');
-  if (!await evaluate(`document.fonts.check("64px Sora")`)) throw new Error('Sora did not load');
+  if (!await evaluate('document.fonts.check("64px Sora")')) throw new Error('Sora did not load');
   const shot = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1200, height: 630, scale: 1 } });
 
   // Non-blank assertion: decode the capture in the page and sample pixels.
@@ -104,6 +102,7 @@ try {
   console.log(`wrote web/og.png (1200x630, ${png.length} bytes); font loaded; card row and grid pixels verified`);
 } finally {
   try { ws?.close(); } catch {}
-  chrome.kill();
+  await browser.close();
+  await rm(browser.profileDir, { recursive: true, force: true });
   server.close();
 }
