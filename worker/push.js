@@ -14,7 +14,9 @@ export function b64urlEncode(bytes) {
 }
 
 export function b64urlDecode(text) {
-  const padded = String(text).replace(/-/g, '+').replace(/_/g, '/');
+  const s = String(text);
+  if (!s || !/^[A-Za-z0-9_-]+$/.test(s)) throw new Error('invalid base64url');
+  const padded = s.replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
   const out = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
@@ -73,11 +75,28 @@ export function validSubscription(value) {
   if (!keys || typeof keys !== 'object') return false;
   if (typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') return false;
   try {
-    if (b64urlDecode(keys.p256dh).length !== 65) return false;
+    const p256dh = b64urlDecode(keys.p256dh);
+    if (p256dh.length !== 65 || p256dh[0] !== 0x04) return false;
     const auth = b64urlDecode(keys.auth).length;
     if (auth < 16 || auth > 32) return false;
   } catch { return false; }
   return true;
+}
+
+/**
+ * Full async validation: checks validSubscription() AND verifies that p256dh
+ * is a real point on the P-256 curve so bogus keys cannot fill KV and fail
+ * permanently during the daily cron.
+ */
+export async function validateSubscriptionKey(value) {
+  if (!validSubscription(value)) return false;
+  try {
+    const uaPublic = b64urlDecode(value.keys.p256dh);
+    await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Stable, short KV key: the hash keeps endpoint URLs out of key listings. */
@@ -124,18 +143,16 @@ export async function encryptPayload(subscription, payload) {
 
 /** VAPID JWT (ES256) for one push-service origin. */
 export async function vapidToken(endpoint, privateKey, subject, now = Math.floor(Date.now() / 1000), publicKey = '') {
+  if (!publicKey) throw new Error('VAPID publicKey is required');
   const aud = new URL(endpoint).origin;
   const header = b64urlEncode(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const claims = b64urlEncode(encoder.encode(JSON.stringify({ aud, exp: now + 12 * 60 * 60, sub: subject })));
   const signingInput = encoder.encode(`${header}.${claims}`);
   // WebCrypto will not import an EC private JWK without x and y, so they are
   // read back from the public key instead of being stored a second time.
-  let jwk = { kty: 'EC', crv: 'P-256', d: privateKey };
-  if (publicKey) {
-    const pub = await crypto.subtle.importKey('raw', b64urlDecode(publicKey), { name: 'ECDH', namedCurve: 'P-256' }, true, []);
-    const exported = await crypto.subtle.exportKey('jwk', pub);
-    jwk = { ...jwk, x: exported.x, y: exported.y };
-  }
+  const pub = await crypto.subtle.importKey('raw', b64urlDecode(publicKey), { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+  const exported = await crypto.subtle.exportKey('jwk', pub);
+  const jwk = { kty: 'EC', crv: 'P-256', d: privateKey, x: exported.x, y: exported.y };
   const key = await crypto.subtle.importKey(
     'jwk',
     jwk,
@@ -152,6 +169,7 @@ export async function vapidToken(endpoint, privateKey, subject, now = Math.floor
  * delivery, 404/410 means the subscription is dead and should be deleted.
  */
 export async function sendPush(subscription, payload, { publicKey, privateKey, subject }, fetchImpl = fetch) {
+  if (!isPushEndpoint(subscription?.endpoint)) throw new Error('invalid push endpoint');
   const body = await encryptPayload(subscription, payload);
   const token = await vapidToken(subscription.endpoint, privateKey, subject, undefined, publicKey);
   const controller = new AbortController();
@@ -172,6 +190,7 @@ export async function sendPush(subscription, payload, { publicKey, privateKey, s
       redirect: 'error',
       signal: controller.signal,
     });
+    await response.body?.cancel().catch(() => {});
     return response.status;
   } finally {
     clearTimeout(timer);

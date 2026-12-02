@@ -90,3 +90,67 @@ test('worker proxies /ingest/* without counting or touching assets', async () =>
     globalThis.fetch = original;
   }
 });
+
+test('ingest blocks cross-site requests, strips cookies/CORS, rejects HTML, and bounds streamed bodies', async () => {
+  const original = globalThis.fetch;
+  const env = { ASSETS: { fetch() { throw new Error('ingest must never touch assets'); } } };
+  try {
+    globalThis.fetch = async () => new Response('ok', {
+      status: 200,
+      headers: {
+        'content-type': 'application/json',
+        'set-cookie': 'ph=evil; Path=/',
+        'access-control-allow-origin': '*',
+      },
+    });
+
+    // Cross-site Origin is rejected.
+    const cross = await worker.fetch(new Request('https://playpokergym.com/ingest/e/', {
+      method: 'POST',
+      headers: { origin: 'https://evil.example' },
+      body: '{}',
+    }), env, {});
+    assert.equal(cross.status, 403);
+
+    // Same-origin strips Set-Cookie and CORS, sets nosniff.
+    const ok = await worker.fetch(new Request('https://playpokergym.com/ingest/e/', {
+      method: 'POST',
+      headers: { origin: 'https://playpokergym.com' },
+      body: '{}',
+    }), env, {});
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get('set-cookie'), null);
+    assert.equal(ok.headers.get('access-control-allow-origin'), null);
+    assert.equal(ok.headers.get('x-content-type-options'), 'nosniff');
+
+    // Upstream HTML response is rejected with 502.
+    globalThis.fetch = async () => new Response('<script>alert(1)</script>', {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    });
+    const htmlRes = await worker.fetch(new Request('https://playpokergym.com/ingest/e/', {
+      method: 'POST',
+      body: '{}',
+    }), env, {});
+    assert.equal(htmlRes.status, 502);
+
+    // Double-slash path normalizes safely instead of throwing.
+    assert.equal(upstreamRequest('https://playpokergym.com/ingest//e/').url, 'https://us.i.posthog.com/e/');
+
+    // Streamed body exceeding 2 MiB without Content-Length returns 413.
+    const bigStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(2 * 1024 * 1024 + 10));
+        controller.close();
+      },
+    });
+    const bigRes = await worker.fetch(new Request('https://playpokergym.com/ingest/e/', {
+      method: 'POST',
+      body: bigStream,
+      duplex: 'half',
+    }), env, {});
+    assert.equal(bigRes.status, 413);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
