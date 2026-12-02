@@ -1,81 +1,118 @@
-# Poker Gym
+# Play Poker Gym
 
-[Try the five-decision weekly sample](https://playpokergym.com/guides/weekly-01/) · [Play the free browser demo](https://playpokergym.com/web/) · [Download the current portable demo](https://github.com/MeepTheTendie/pokergym/releases/latest) · [Share player feedback](https://github.com/MeepTheTendie/pokergym/issues/1)
+[Play free in the browser](https://playpokergym.com/web/) · [Daily Drill](https://playpokergym.com/web/?daily=1) · [Strategy Guides](https://playpokergym.com/guides/) · [Feedback & Issues](https://github.com/MeepTheTendie/pokergym/issues/1)
 
-Practice card-game decisions in a free training game. Pick a game, play a five-hand session with coaching on every decision, and keep missed hands coming back until they stick. Free to play: no signup, no ads, no third-party trackers, no real-money wagering, and nothing is for sale today.
+**Play Poker Gym** is a zero-signup, offline-capable browser trainer for casino card games. Players play short five-hand sessions, a shared Daily Drill across all four games, or 10-hand gym challenges, with every decision graded against exact expected-value (EV) coaches and missed spots resurfaced on a local spaced-repetition schedule.
 
-## Try a five-minute training session
+> **Disclaimer:** Learning optimal strategy lowers the house edge under standard rules; it never beats it. Play Poker Gym is for education and practice only — no real-money wagering, no accounts, and no ads.
 
-1. Open the demo on your phone or computer and choose a game.
-2. On the map, choose a game's five-hand practice. Read its lesson, then make your own decisions before reading the coach.
-3. Visit the mistake notebook after practice. For new mistakes in all four games, retry the original decision before revealing the explanation; scored retries are tracked separately from gameplay accuracy.
-4. Return when the notebook shows reviews due. A missed decision is due the same day, then a correct retry schedules recall after 2, 4, 8, then 16 days; a wrong retry sends it back to tomorrow. This schedule stays on your device and sends no reminders. Longer in-game challenges award badges; practice remains available in every game.
+---
 
-The games cover Jacks or Better video poker, blackjack, baccarat and Hold'em hand evaluation. Hold'em practice does not teach a complete betting or bluffing strategy. Coaching uses the simulator's rules and assumptions. Learning the best play lowers the house edge; it never beats it.
+## Games & Coaches
 
-Prefer a quick lesson first? Try the [three-hand video-poker guide](https://playpokergym.com/guides/jacks-or-better/) or [three blackjack decisions](https://playpokergym.com/guides/blackjack/), with answers hidden until you reveal them.
+| Game | Rules / Variants | Coach Engine |
+|---|---|---|
+| **Video Poker** | Jacks or Better (9/6), Bonus Poker (8/5), Double Double Bonus (9/6), Full-Pay Deuces Wild | Exact 32-hold draw enumeration (`src/coach/videopoker.js`, off-main-thread via `web/vp-coach-worker.js`) |
+| **Blackjack** | 6-deck shoe, S17, DAS, 3:2 blackjack, peek, up to 4 hands, no surrender | Exact composition-dependent shoe DP (`src/coach/blackjack.js`) |
+| **Baccarat** | 8-deck shoe, 5% Banker commission, 8:1 Tie, full third-card tableau | Exact outcome probabilities, house-edge & commission quizzes (`src/coach/baccarat.js`) |
+| **Texas Hold’em** | 7-card best-five hand reading | Exact C(7,5) hand evaluator (`src/evaluate.js`, `src/coach/holdem.js`) |
 
-## Help decide what comes next
+**Key features:**
+- **Daily Drill** (`?daily=1`): 5 deterministic hands across all four games per local calendar day, with local streak tracking and shareable score grids.
+- **Spaced-Repetition Mistake Notebook**: Missed hands capture exact answer keys and return on a `1 → 2 → 4 → 8 → 16` day schedule.
+- **Offline-First & Portable**: Service worker (`scripts/offline-worker.js`) caches the trainer for offline play; `npm run build:itch` builds a standalone portable ZIP.
+- **Local Saves & Manual Backup**: Progress is stored locally in `localStorage` with validated JSON backup/restore (`src/rpg/backup.js`).
+- **Optional Web Push Reminders**: Opt-in daily reminder via Cloudflare Worker + KV (`worker/push.js`), with RFC 8291 encryption and VAPID signing.
 
-Try the [free five-decision blackjack sample](https://playpokergym.com/guides/weekly-01/), choose before revealing each explanation, then retry on a later day. It saves your unfinished attempt and first/latest completed scores in the same browser. An explicit download button enables offline practice.
+---
 
-After trying it, [leave voluntary feedback](https://github.com/MeepTheTendie/pokergym/issues/1): what was your first score, which explanation was unclear, and what would make you return next week? Poker Gym is free, with no subscriptions. If it helps you, an optional [Ko-fi tip](https://ko-fi.com/playpokergym) is welcome.
+## Repository Architecture
 
-GitHub feedback is public and requires an account. Omit personal details and save backups. The demo also provides an email-draft alternative that you review and send yourself.
+```text
+├── src/                    # Zero-dependency pure ESM core (shared by browser, tests & scripts)
+│   ├── cards.js            # Deck, ranks, suits, seeded PRNG
+│   ├── evaluate.js         # 5-card and 7-card poker hand evaluator
+│   ├── evaluate.bend       # Formal Bend reference for hand evaluation
+│   ├── videopoker-win.bend # Formal Bend reference for non-wild video poker wins
+│   ├── games/              # Pure game state engines (videopoker, blackjack, baccarat, holdem)
+│   ├── coach/              # Exact EV / rules coaches + explanation generators
+│   ├── rpg/                # Saves, backups, daily drill, drills, analytics, links, pro verification
+│   └── ui/                 # Pure UI math helpers (ev-copy, viewport reveal)
+├── web/                    # Browser application (HTML, CSS, vanilla ESM JS, fonts, portraits)
+│   ├── app.js              # Main SPA trainer controller
+│   ├── vp-worker-client.js # Persistent Web Worker client for video poker EV
+│   ├── audio.js            # Zero-asset Web Audio synthesizer (music + SFX)
+│   ├── index.html          # Trainer app (/web/)
+│   ├── landing.html        # Homepage (/)
+│   ├── about.html          # About page (/about/)
+│   ├── privacy.html        # Privacy & analytics disclosure (/web/privacy)
+│   └── pro.html            # Unpublished Gym Pro preview (/pro/, noindex)
+├── worker/                 # Cloudflare Worker edge layer
+│   ├── index.js            # Routing, canonical www→apex redirect, visit counting, daily push cron
+│   ├── security.js         # Shared CSP, HSTS, and response headers (Worker + dist/_headers)
+│   ├── proxy.js            # First-party PostHog reverse proxy (/ingest/*)
+│   ├── push.js             # Web Push VAPID + RFC 8291 encryption + P-256 validation
+│   ├── pro.js              # Ko-fi webhook + Ed25519 entitlement signing (returns 503 until configured)
+│   └── count.js            # Privacy-friendly Analytics Engine visit bucketing
+├── public/                 # Static SEO guides (53 pages), sitemap.xml, robots.txt, llms*.txt
+├── data/pro-packs/         # Engine-generated practice pack JSON datasets (4 packs × 20 spots)
+├── scripts/                # Build, guide generation, Bend verification, analytics & browser tests
+├── test/                   # Node built-in test runner suite (unit + release tests)
+├── docs/                   # Live documentation + docs/archive/ for historical agent logs
+├── LAWS.bend / PROOF.bend  # Formal Bend verification laws and proofs
+└── wrangler.jsonc          # Cloudflare Workers + Assets deployment configuration
+```
 
-## Saves, offline play and downloads
+---
 
-Progress stays in this browser, without a cloud account. Clearing browser data can remove it. Use the game's manual backup export to keep a private copy. When browser storage is blocked or full, practice still runs but progress may not persist.
+## Local Development, Build & Test Commands
 
-The live demo shows when its offline game download is ready. Close existing game tabs to activate updates. Offline behavior has been checked in headless Chromium; physical Android installation and an Android store release remain unverified.
+Requires **Node.js 20+** (CI runs **Node 24**). Zero runtime dependencies; `wrangler` is the only devDependency.
 
-The release ZIP is an HTML5 browser game for hosting or local serving, not an Android installer. Actual itch.io hosting is not verified. Use the release's checksum file to check the downloaded archive.
+### Development & Build
+```bash
+npm run serve          # Serve workspace locally on http://127.0.0.1:8899
+npm run build          # Build production site into dist/ (includes sw.js & _headers)
+npm run preview        # Build and run locally with Wrangler
+npm run build:guides   # Regenerate all scenario guides, sitemap.xml, llms.txt & llms-full.txt
+npm run build:itch     # Package standalone portable HTML5 ZIP in artifacts/pokergym-itch.zip
+```
 
-## Project and source status
+### Testing
+```bash
+npm test                     # Unit test suite (test/*.test.js)
+npm run test:release         # Build, asset, OG image, and SEO release tests
+npm run test:unit-release    # Both unit and release suites (fast, no browser required)
+npm run test:browser-core    # Headless Chromium: analytics, reminder, push, video poker
+npm run test:browser-offline # Headless Chromium: itch embed + offline cache
+npm run test:browser-storage # Headless Chromium: storage denied/quota + weekly pack
+npm run test:installability  # Headless Chromium: PWA manifest & installability checks
+npm run test:all             # Full unit + release + headless Chromium suite
+```
 
-Poker Gym is independent, with original artwork and music. Built by Poker Gym with AI assistance. Publication and documentation may be performed by an AI development assistant for the owner. No affiliation with Nintendo or Pokémon is claimed.
+### Bend Formal Verification (Optional Dev Tool)
+The runtime stays pure JavaScript so the app works offline in any browser. Core hand evaluation and non-wild video poker win classification also have reference implementations in [Bend](https://github.com/bendlang/bend):
 
-Releases and their tags are point-in-time source snapshots. The [spaced-recall-demo-2026-10-10 release](https://github.com/MeepTheTendie/pokergym/releases/tag/spaced-recall-demo-2026-10-10) contains scored original-decision retries in all four games and persistent spaced recall, alongside practice, backups, offline play and mistake review. Older notebook entries without an original answer key support self-review only. The download link above follows the latest published release. Use that release tag to inspect the downloadable demo source; the default branch may differ from the live build.
+```bash
+npm run bend:check       # Type-check src/evaluate.bend
+npm run bend:verify      # Compile evaluate.bend to JS and diff 5,000 random hands vs src/evaluate.js
+npm run bend:verify:vp   # Compile videopoker-win.bend and diff 6,000 hands vs src/games/videopoker.js
+npm run bend:proofs      # Check formal laws in LAWS.bend / PROOF.bend
+```
 
+Bend is optional locally (`bend:verify*` skips gracefully if `bend` is not installed) and runs in CI (`.github/workflows/test.yml`).
 
+---
 
-## Bend verification (optional dev tool)
+## Deployment & Operations
 
-Poker Gym keeps its runtime in JavaScript so the game stays browser-first and offline-capable. The hand-evaluation logic also has a verified reference implementation in [`src/evaluate.bend`](src/evaluate.bend), checked with the [Bend](https://github.com/bendlang/bend) language.
-
-- `npm run bend:check` type-checks the Bend reference.
-- `npm run bend:verify` compiles it to JavaScript and compares 5,000 random hands against `src/evaluate.js`.
-- `npm run bend:proofs` checks the laws in `LAWS.bend` (proofs in `PROOF.bend`).
-
-Bend is optional: if the `bend` binary is not installed, `bend:verify` skips gracefully. The app itself never depends on Bend at runtime.
-
-## Visit stats (owner only)
-
-`npm run stats` prints two independent reports.
-
-**1. Visit counter (Analytics Engine).** Counts page-like requests to `/`, `/web/` and the five published learning guides per UTC day and by link label (`ref`, from the fixed list in `src/rpg/links.js`). No IPs, user agents or cookies are stored. These are page-like requests, not people: link-preview bots and crawlers count too, so treat this as an upper bound.
-
-**2. Clean traffic (PostHog).** Unique browser profiles per day, the journey stages they reach, and the events they fire. PostHog is first-party (proxied through `playpokergym.com`), and the report excludes known probes, automation, and unfurl traffic. These are **not verified humans**: a browser profile can be reset, shared, or merged, and exclusions are heuristics. The one-screen decision dashboard is <https://us.posthog.com/project/670990/dashboard/2263366>.
-
-Either section is skipped, not fatal, if its credential is missing.
-
-`npm run scorecard` is the historical Oct 16–29 launch tracker. It uses UTC days and absolute counts, so it is not the decision tool. See `SCORECARD.md` for the archive and `docs/analytics-metrics.md` for the current definitions.
-
-`npm run report` prints the authoritative product report: **America/Chicago** reporting days, decision status, D1/D7 return-to-game with denominators and confidence intervals, today's partial numbers, seven-day comparisons, one-bucket-per-person source attribution, the hand-level funnel, Daily Drill participation, exclusion audits, and data-quality warnings. The same metrics drive the PostHog decision dashboard. See `docs/analytics-metrics.md` for the definitions and known gaps.
-
-One-time setup:
-
-1. **Cloudflare:** dashboard → My Profile → API Tokens → Create Token → Custom token with **Account · Account Analytics · Read** for this account only. Store it in the desktop keyring (never in the repo):
-   `secret-tool store --label='Cloudflare Analytics (pokergym stats)' service cloudflare-analytics account pokergym`
-   (paste the token when prompted). Alternatively export `CLOUDFLARE_API_TOKEN` for one run.
-2. **PostHog:** dashboard → Settings → Personal API keys → Create, with read access to insights and query. Store it:
-   `secret-tool store --label='PostHog (pokergym stats)' service posthog-personal-api-key account pokergym`
-   Alternatively export `POSTHOG_PERSONAL_API_KEY` for one run. Set `POSTHOG_PROJECT_ID` only if the project is not `670990`.
-3. The account id is read from `.wrangler/cache/wrangler-account.json` (created by any wrangler command) or `CLOUDFLARE_ACCOUNT_ID`.
-
-## Tests
-
-- `npm test` runs the unit suite (`test/*.test.js`). It works on Node 20 and 22+, and it fails if no tests are found.
-- `npm run test:release` runs the build, asset and SEO checks.
-- `npm run test:all` runs both, then the headless browser checks: analytics, the itch embed, offline, and storage denied/quota. It needs Chrome or Chromium installed. It prints a pass/fail summary for each step.
-  As of Oct 27, 2026, all steps pass on Node 20 with Google Chrome.
+- **Hosting:** Cloudflare Workers + Static Assets (`wrangler.jsonc`), serving `playpokergym.com` (with `www.` permanently redirected to apex).
+- **CI/CD:**
+  - `.github/workflows/test.yml` runs `unit-release`, `browser-core`, `browser-offline`, `browser-storage`, and `bend` in parallel on every PR and push to `main`.
+  - `.github/workflows/deploy.yml` builds and deploys via `npm run deploy` only after `tests` passes on `main`, then verifies `/build-info.json` and live HTTP 200 checks on `/`, `/web/`, and `/guides/`.
+  - `.github/workflows/indexnow.yml` notifies IndexNow engines when a newly deployed commit is live.
+- **Analytics & Privacy:** First-party PostHog analytics + masked session replays proxied via `/ingest/*`, plus aggregate visit counting in Cloudflare Analytics Engine (`worker/count.js`). Owner-only reporting scripts:
+  - `npm run report` — authoritative America/Chicago product funnel & retention report (see [`docs/analytics-metrics.md`](docs/analytics-metrics.md) and [`docs/analytics-events.md`](docs/analytics-events.md)).
+  - `npm run stats` — Cloudflare Analytics Engine + PostHog summary.
+  - `npm run check:reddit` — first-touch cohort retention check.
+- **Maintenance & Archive:** See [`docs/SUNSET.md`](docs/SUNSET.md), [`docs/architecture/MAINTAINABILITY.md`](docs/architecture/MAINTAINABILITY.md), [`AUDIT_REPORT.md`](AUDIT_REPORT.md), and [`CHANGELOG_CLEANUP.md`](CHANGELOG_CLEANUP.md). Historical multi-agent logs are archived under `docs/archive/`.
