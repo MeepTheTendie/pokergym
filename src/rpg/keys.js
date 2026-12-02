@@ -46,15 +46,18 @@ export function keyAction(key, context = {}) {
     return null;
   }
   if (screen === 'battle') {
-    if (/^[1-9]$/.test(k) && CARD_KEYS[game] && Number(k) <= CARD_KEYS[game] && !handDone) return { card: Number(k) - 1 };
-    if (/^[1-9]$/.test(k) && OPTION_KEYS[game] && Number(k) <= OPTION_KEYS[game] && !handDone) return { option: Number(k) - 1 };
-    if (k === 'Enter' || k === ' ') return { buttons: ENTER_IN_HAND[game] ?? ['btnNext'] };
+    const hasCardKeys = Object.hasOwn(CARD_KEYS, game);
+    const hasOptionKeys = Object.hasOwn(OPTION_KEYS, game);
+    if (/^[1-9]$/.test(k) && hasCardKeys && Number(k) <= CARD_KEYS[game] && !handDone) return { card: Number(k) - 1 };
+    if (/^[1-9]$/.test(k) && hasOptionKeys && Number(k) <= OPTION_KEYS[game] && !handDone) return { option: Number(k) - 1 };
+    if (k === 'Enter' || k === ' ') return { buttons: Object.hasOwn(ENTER_IN_HAND, game) ? ENTER_IN_HAND[game] : ['btnNext'] };
     if (k === 'c') return { buttons: ['btnAsk'] };
     if (k === 'a') return { buttons: ['btnApply'] };
     if (k === 'w') return { buttons: ['btnWhy'] };
     // Esc leaves for the map only between hands, never mid-hand.
     if (k === 'Escape') return handDone ? { buttons: ['btnMap'] } : null;
-    const entry = GAME_KEYS[game]?.[k];
+    const gameMap = Object.hasOwn(GAME_KEYS, game) ? GAME_KEYS[game] : null;
+    const entry = gameMap && Object.hasOwn(gameMap, k) ? gameMap[k] : null;
     if (!entry) return null;
     return Array.isArray(entry) ? { buttons: [...entry] } : { ...entry };
   }

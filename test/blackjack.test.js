@@ -97,7 +97,8 @@ test('a six deck shoe holds 312 cards', () => {
   assert.equal(GAME.doubleAfterSplit, true);
   assert.equal(GAME.resplitAces, false);
   assert.equal(GAME.surrender, false);
-  assert.equal(GAME.peek, false);
+  // Dealer checks for blackjack before player acts (American peek).
+  assert.equal(GAME.peek, true);
 });
 
 test('repeating identities across decks are legal, same physical card is not', () => {
@@ -540,4 +541,36 @@ test('an identical round still hits the cache', () => {
   assert.equal(first, second, 'the same problem should return the same cached object');
   clearCache();
   assert.notEqual(bestAction(round), first);
+});
+
+test('coach cache never returns illegal split when MAX_HANDS is reached and treats 10-10 and K-K symmetrically', async () => {
+  const { GAME, MAX_HANDS: BJ_MAX_HANDS } = await import('../src/games/blackjack.js');
+  const { splitEv, shoeCounts, cardIndex } = await import('../src/coach/blackjack.js');
+  assert.equal(GAME.peek, true);
+
+  clearCache();
+  const r1 = roundWith([8, 8], 6);
+  const a1 = bestAction(r1);
+  assert.equal(a1.action, 'split');
+
+  // Same unseen shoe & active hand [8,8] vs 6, but 4 hands already open so split is illegal.
+  const r4 = {
+    ...r1,
+    hands: [
+      { ...r1.hands[0] },
+      { ...r1.hands[0], status: 'stand' },
+      { ...r1.hands[0], status: 'stand' },
+      { ...r1.hands[0], status: 'stand' },
+    ],
+  };
+  assert.equal(r4.hands.length, BJ_MAX_HANDS);
+  const a4 = bestAction(r4);
+  assert.ok(a4.available.includes(a4.action), `returned illegal action ${a4.action}`);
+  assert.notEqual(a4.action, 'split');
+
+  // 10-10 and K-K must have identical splitEv on a 10-rich shoe.
+  const tenRich = new Int32Array([0, 0, 0, 10, 10, 0, 0, 0, 80, 0]);
+  const ev10 = splitEv(tenRich, [c(10, 's'), c(10, 'h')], cardIndex(6));
+  const evK = splitEv(tenRich, [c(13, 's'), c(13, 'h')], cardIndex(6));
+  assert.ok(Math.abs(ev10 - evK) < 1e-12, `10-10 (${ev10}) != K-K (${evK})`);
 });

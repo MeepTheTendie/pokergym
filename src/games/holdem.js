@@ -1,4 +1,4 @@
-import { freshDeck, shuffle } from '../cards.js';
+import { freshDeck } from '../cards.js';
 import { evaluate } from '../evaluate.js';
 
 export const GAME = {
@@ -58,6 +58,3 @@ export function newRound(rng = Math.random, rigged = null) {
     log: ['DEALT HAND'],
   };
 }
-
-export function setHolds() { return null; }
-export function toggleHold() { return null; }

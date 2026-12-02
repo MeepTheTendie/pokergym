@@ -366,3 +366,22 @@ test('migrateMistakeBoxes gives legacy entries box 1 due today', () => {
   assert.equal(migrated.mistakes[1].box, 2);
   assert.equal(migrated.mistakes[1].due, '2026-01-10');
 });
+
+test('state guards prevent NaN difficulty, negative levelFromXp, invalid lessons, and session overflow', async () => {
+  const { applyResult, levelFromXp, beginSession, scoreSession, SESSION_HANDS } = await import('../src/rpg/state.js');
+  const { markLessonDone } = await import('../src/rpg/lessons.js');
+
+  const base = createProfile('scholar');
+  const nanRes = applyResult(base, { optimal: true, difficulty: NaN });
+  assert.ok(Number.isSafeInteger(nanRes.profile.xp) && nanRes.profile.xp > 0);
+  assert.ok(Number.isSafeInteger(nanRes.profile.score) && nanRes.profile.score > 0);
+
+  assert.deepEqual(levelFromXp(-100), { level: 1, into: 0, needed: xpForLevel(1) });
+  assert.deepEqual(levelFromXp(Infinity), { level: 1, into: 0, needed: xpForLevel(1) });
+
+  assert.deepEqual(markLessonDone(base, 'not-a-game').lessonsDone, []);
+
+  let p = beginSession(base, 'pokergym');
+  p = { ...p, activeSession: { ...p.activeSession, played: SESSION_HANDS } };
+  assert.equal(scoreSession(p, true).activeSession.played, SESSION_HANDS);
+});

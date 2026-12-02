@@ -91,7 +91,7 @@ export const LESSONS = {
       },
       {
         who: 'MASTER BARON',
-        text: 'THE HOUSE HAS AN EDGE EVEN IF YOU PLAY PERFECTLY. THAT EDGE IS SMALL, ABOUT TWO PERCENT, BUT IT IS REAL.',
+        text: 'THE HOUSE HAS AN EDGE EVEN IF YOU PLAY PERFECTLY. THAT EDGE IS SMALL, ABOUT HALF A PERCENT, BUT IT IS REAL.',
       },
       {
         who: 'MASTER BARON',
@@ -225,13 +225,13 @@ export const LESSONS = {
   },
 };
 
-// A lesson opens with at most three short pages of context. Everything after
-// that becomes a tip: shown one at a time in the coach box across the first
-// four hands of the player's first session, then never again.
+// A lesson opens with one short page of context. Everything after that becomes
+// a tip: shown one at a time in the coach box across the first hands of the
+// player's first session, then never again.
 export const LESSON_INTRO_PAGES = 1;
 
 export function lessonFor(gameId) {
-  return LESSONS[gameId] ?? null;
+  return Object.hasOwn(LESSONS, gameId) ? LESSONS[gameId] : null;
 }
 
 export function lessonIntro(lesson) {
@@ -247,7 +247,7 @@ export function hasCompletedLesson(profile, gameId) {
 }
 
 export function markLessonDone(profile, gameId) {
-  if (!profile) return profile;
+  if (!profile || !Object.hasOwn(LESSONS, gameId)) return profile;
   if (profile.lessonsDone?.includes(gameId)) return profile;
   return { ...profile, lessonsDone: [...(profile.lessonsDone ?? []), gameId] };
 }

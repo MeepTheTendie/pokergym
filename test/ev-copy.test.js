@@ -30,3 +30,13 @@ test('a blackjack miss names the better play and the chosen play', () => {
   assert.equal(blackjackCorrection(alternatives, 'hit'), 'Hit wins 5.5¢ per $1 bet.');
   assert.equal(blackjackCorrection([], 'stand'), '');
 });
+
+test('ev-copy avoids negative zero and rejects null/empty/boolean inputs', () => {
+  assert.equal(perDollarShort(-0.0001), '+0.0¢');
+  assert.equal(returnPerDollar(-0.0001), '0.0¢ back per $1 bet');
+  assert.equal(resultPerDollar(null), 'has no measurable result');
+  assert.equal(resultPerDollar(''), 'has no measurable result');
+  assert.equal(resultPerDollar(false), 'has no measurable result');
+  assert.equal(returnPerDollar(null), 'no measurable return');
+  assert.equal(perDollarShort(null), '—');
+});

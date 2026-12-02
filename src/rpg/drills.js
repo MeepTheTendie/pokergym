@@ -32,14 +32,14 @@ export const BLACKJACK_DRILLS = [
 export const VIDEOPOKER_DRILLS = [
   { id: 'vp-four-royal', label: 'FOUR TO A ROYAL', hand: [C(13, 0), C(12, 0), C(11, 0), C(10, 0), C(2, 1)] },
   { id: 'vp-three-royal', label: 'THREE TO A ROYAL', hand: [C(14, 1), C(13, 1), C(12, 1), C(10, 0), C(5, 2)] },
-  { id: 'vp-low-pair', label: 'LOW PAIR OR THREE HIGH CARDS', hand: [C(5, 0), C(5, 1), C(13, 2), C(12, 2), C(11, 2)] },
+  { id: 'vp-low-pair', label: 'LOW PAIR OR THREE HIGH CARDS', hand: [C(5, 0), C(5, 1), C(13, 2), C(12, 3), C(11, 0)] },
   { id: 'vp-flush-vs-low-pair', label: 'FOUR TO A FLUSH OR A LOW PAIR', hand: [C(13, 0), C(12, 0), C(7, 0), C(5, 0), C(5, 1)] },
-  { id: 'vp-oe-straight', label: 'OPEN-ENDED STRAIGHT', hand: [C(6, 0), C(5, 1), C(4, 2), C(3, 3), C(2, 0)] },
-  { id: 'vp-inside-straight', label: 'FOUR TO AN INSIDE STRAIGHT', hand: [C(9, 0), C(8, 0), C(7, 1), C(5, 0), C(11, 0)] },
+  { id: 'vp-oe-straight', label: 'OPEN-ENDED STRAIGHT', hand: [C(9, 0), C(8, 1), C(7, 2), C(6, 3), C(2, 0)] },
+  { id: 'vp-inside-straight', label: 'FOUR TO AN INSIDE STRAIGHT', hand: [C(10, 0), C(9, 1), C(8, 2), C(6, 3), C(2, 0)] },
   { id: 'vp-two-pair', label: 'TWO PAIR', hand: [C(9, 0), C(9, 1), C(4, 2), C(4, 3), C(11, 0)] },
   { id: 'vp-trips', label: 'THREE OF A KIND', hand: [C(8, 0), C(8, 1), C(8, 2), C(12, 3), C(3, 0)] },
   { id: 'vp-jacks-flush', label: 'PAIR OF JACKS OR FOUR TO A FLUSH', hand: [C(11, 0), C(11, 1), C(9, 0), C(7, 0), C(4, 0)] },
-  { id: 'vp-flush-vs-high', label: 'FOUR TO A FLUSH AGAINST HIGH CARDS', hand: [C(11, 0), C(11, 1), C(13, 2), C(14, 2), C(9, 3)] },
+  { id: 'vp-flush-vs-high', label: 'FOUR TO A FLUSH AGAINST HIGH CARDS', hand: [C(13, 0), C(12, 0), C(7, 0), C(4, 0), C(14, 2)] },
 ];
 
 export const DRILL_GAMES = ['blackjack', 'videopoker'];

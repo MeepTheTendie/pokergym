@@ -12,18 +12,20 @@ export function xpForLevel(level) {
 }
 
 export function levelFromXp(totalXp) {
+  const safeXp = Number.isFinite(totalXp) && totalXp > 0 ? totalXp : 0;
   let level = 1;
   let spent = 0;
-  while (totalXp - spent >= xpForLevel(level) && level < 99) {
+  while (safeXp - spent >= xpForLevel(level) && level < 99) {
     spent += xpForLevel(level);
     level++;
   }
-  return { level, into: totalXp - spent, needed: xpForLevel(level) };
+  return { level, into: safeXp - spent, needed: xpForLevel(level) };
 }
 
 export function correctXp(state, difficulty = 1) {
   const cls = CLASS_BY_ID[state.classId];
-  const base = 10 * difficulty;
+  const d = Number.isFinite(difficulty) && difficulty > 0 ? difficulty : 1;
+  const base = 10 * d;
   return Math.round(base * (cls?.growth?.focus ?? 1) * 1.4);
 }
 
@@ -64,13 +66,25 @@ export function defaultDaily() {
 
 export function dailyOf(profile) {
   const d = profile?.daily;
-  if (!d || typeof d !== 'object') return defaultDaily();
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return defaultDaily();
+  const streak = Number.isSafeInteger(d.streak) && d.streak > 0 ? d.streak : 0;
+  const bestRaw = Number.isSafeInteger(d.best) && d.best > 0 ? d.best : 0;
+  const history = Array.isArray(d.history)
+    ? d.history
+      .filter(e => e && typeof e === 'object' && dayKey(e.key) && Array.isArray(e.results) && e.results.length === DAILY_HANDS && e.results.every(v => typeof v === 'boolean'))
+      .map(e => {
+        const entry = { key: e.key, results: [...e.results] };
+        if (validDailyGames(e.games)) entry.games = [...e.games];
+        return entry;
+      })
+      .slice(0, DAILY_HISTORY_CAP)
+    : [];
   return {
-    lastKey: typeof d.lastKey === 'string' ? d.lastKey : null,
-    streak: Number.isSafeInteger(d.streak) && d.streak > 0 ? d.streak : 0,
-    best: Number.isSafeInteger(d.best) && d.best > 0 ? d.best : 0,
-    restKey: typeof d.restKey === 'string' ? d.restKey : null,
-    history: Array.isArray(d.history) ? d.history : [],
+    lastKey: dayKey(d.lastKey) ? d.lastKey : null,
+    streak,
+    best: Math.max(bestRaw, streak),
+    restKey: dayKey(d.restKey) ? d.restKey : null,
+    history,
     progress: sanitizeDailyProgress(d.progress),
   };
 }
@@ -165,32 +179,33 @@ function restAvailable(daily, key) {
 // A "coached" hand asked the coach before deciding, so it earns no score and no
 // streak in either direction; the player still gets XP for reading the answer.
 export function applyResult(state, { optimal, difficulty = 1, game = null, coached = false }) {
+  const safeDifficulty = Number.isFinite(difficulty) && difficulty > 0 ? difficulty : 1;
   const next = { ...state, stats: { ...state.stats } };
   if (GYMS.some(g => g.game === game)) {
     const previous = state.practice?.[game] ?? { played: 0, optimal: 0 };
     const counts = {
-      played: previous.played + 1,
-      optimal: previous.optimal + (optimal ? 1 : 0),
+      played: clampCount(previous.played) + 1,
+      optimal: clampCount(previous.optimal) + (optimal ? 1 : 0),
     };
     if (!coached) {
       const recent = Array.isArray(previous.recent) ? previous.recent.slice(-19) : [];
       recent.push(optimal);
       counts.recent = recent;
     } else if (Array.isArray(previous.recent)) {
-      counts.recent = previous.recent;
+      counts.recent = previous.recent.slice();
     }
     next.practice = { ...state.practice, [game]: counts };
   }
-  next.handsPlayed++;
+  next.handsPlayed = clampCount(next.handsPlayed) + 1;
   if (coached) {
     // Learning counts; the decision does not — nobody can farm streak or score
     // by copying the coach's answer. A coached miss leaves the streak alone.
     if (!optimal) {
       return { profile: next, gained: 0, points: 0, leveled: false };
     }
-    next.handsOptimal++;
-    const gained = correctXp(next, difficulty);
-    next.xp += gained;
+    next.handsOptimal = clampCount(next.handsOptimal) + 1;
+    const gained = correctXp(next, safeDifficulty);
+    next.xp = clampCount(next.xp) + gained;
     const before = levelFromXp(next.xp - gained).level;
     const after = levelFromXp(next.xp).level;
     const levels = after - before;
@@ -201,13 +216,13 @@ export function applyResult(state, { optimal, difficulty = 1, game = null, coach
     next.streak = 0;
     return { profile: next, gained: 0, points: 0, leveled: false };
   }
-  next.handsOptimal++;
-  const gained = correctXp(next, difficulty);
-  next.xp += gained;
+  next.handsOptimal = clampCount(next.handsOptimal) + 1;
+  const gained = correctXp(next, safeDifficulty);
+  next.xp = clampCount(next.xp) + gained;
 
   const streak = Number.isSafeInteger(next.streak) && next.streak > 0 ? next.streak : 0;
   const comboMultiplier = 1 + Math.min(streak, 9) * 0.1;
-  const points = Math.round(10 * difficulty * comboMultiplier);
+  const points = Math.round(10 * safeDifficulty * comboMultiplier);
   next.score = (Number.isSafeInteger(next.score) ? next.score : 0) + points;
   next.streak = streak + 1;
   next.bestStreak = Math.max(Number.isSafeInteger(next.bestStreak) ? next.bestStreak : 0, next.streak);
@@ -301,8 +316,10 @@ export function deserialize(raw) {
     if (parsed.version === 1) {
       const rest = { ...parsed };
       delete rest.chips;
+      const safeOptimal = Number.isSafeInteger(parsed.handsOptimal) && parsed.handsOptimal >= 0 ? parsed.handsOptimal : 0;
+      const score = safeOptimal <= Math.floor(Number.MAX_SAFE_INTEGER / 10) ? safeOptimal * 10 : Number.MAX_SAFE_INTEGER;
       return migrateMistakeBoxes({ ...rest, version: SAVE_VERSION,
-        score: (Number.isSafeInteger(parsed.handsOptimal) ? parsed.handsOptimal : 0) * 10,
+        score,
         streak: 0, bestStreak: 0 });
     }
     if (parsed.version !== SAVE_VERSION) return null;
@@ -342,7 +359,12 @@ export const count = n => Number.isSafeInteger(n) && n >= 0;
 export const text = (s, max) => typeof s === 'string' && s.length <= max;
 export const game = id => GYMS.some(g => g.game === id);
 export const list = (xs, max, check) => Array.isArray(xs) && xs.length <= max && xs.every(check);
-export const dayKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
+export const dayKey = k => {
+  if (typeof k !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(k)) return false;
+  const [y, m, d] = k.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === d;
+};
 
 // A Pro entitlement is either `false` (free save) or `{ tier: "monthly" |
 // "lifetime", exp }`. Lifetime stores exp 0; monthly stores a positive unix
@@ -350,7 +372,7 @@ export const dayKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k
 export function isValidProField(pro) {
   if (pro === false) return true;
   if (!pro || typeof pro !== 'object' || Array.isArray(pro)) return false;
-  if (pro.tier === 'lifetime') return true;
+  if (pro.tier === 'lifetime') return pro.exp === 0 || pro.exp === undefined;
   return pro.tier === 'monthly' && Number.isSafeInteger(pro.exp) && pro.exp > 0;
 }
 
@@ -460,7 +482,7 @@ export function recordMistake(profile, { game, situation, chosen, correction, qu
 
 // Self-reported recall is separate from scored gameplay accuracy and rewards.
 export function markMistakeReviewed(profile, index) {
-  if (!Number.isInteger(index) || !profile.mistakes?.[index]) return profile;
+  if (!profile || !Number.isInteger(index) || !profile.mistakes?.[index]) return profile;
   return { ...profile, mistakes: profile.mistakes.map((entry, i) =>
     i === index ? { ...entry, reviews: (entry.reviews ?? 0) + 1 } : entry) };
 }
@@ -476,7 +498,7 @@ export function beginSession(profile, gymId, now = new Date().toISOString()) {
   return { ...profile, activeSession: { gymId, played: 0, optimal: 0, dealt: 0, startedAt: now } };
 }
 export function scoreSession(profile, optimal, now = new Date().toISOString()) {
-  if (!profile.activeSession) return profile;
+  if (!profile?.activeSession || profile.activeSession.played >= SESSION_HANDS) return profile;
   const session = { ...profile.activeSession,
     played: profile.activeSession.played + 1,
     optimal: profile.activeSession.optimal + (optimal ? 1 : 0) };
@@ -515,7 +537,7 @@ export function addDays(dayKey, days) {
   return localDayKey(new Date(year, month - 1, day + days));
 }
 export function validDayKey(key) {
-  return typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key);
+  return dayKey(key);
 }
 export function validMistakeBox(box) {
   return Number.isInteger(box) && box >= 1 && box <= REVIEW_INTERVALS.length;
@@ -534,14 +556,14 @@ export function mistakeDue(entry, today = localDayKey()) {
 }
 // Original indices remain stable even when due reviews are displayed first.
 export function mistakeReviewQueue(profile, today = localDayKey()) {
-  return (profile.mistakes ?? []).map((entry, index) => {
+  return (profile?.mistakes ?? []).map((entry, index) => {
     const scored = validMistakeQuiz(entry.quiz, entry.game);
     return { index, entry, scored, mastered: Boolean(entry.mastered), due: mistakeDue(entry, today) };
   }).sort((a, b) => Number(b.due) - Number(a.due) || Number(a.mastered) - Number(b.mastered) ||
     Number(b.scored) - Number(a.scored) || a.index - b.index);
 }
 export function answerMistakeQuiz(profile, index, action, today = localDayKey()) {
-  if (!Number.isInteger(index)) return profile;
+  if (!profile || !Number.isInteger(index)) return profile;
   const entry = profile.mistakes?.[index];
   if (!entry || !validMistakeQuiz(entry.quiz, entry.game)) return profile;
   if (entry.mastered) return profile;

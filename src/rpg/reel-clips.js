@@ -404,9 +404,9 @@ export function normalizeClipId(id) {
 export function reelClipFor(id) {
   const norm = normalizeClipId(id);
   if (!norm) return null;
-  if (norm.startsWith('p')) {
-    const pair = Number(norm.slice(1));
-    const spec = PAIRS[pair];
+  const pairMatch = /^p([1-6])$/.exec(norm);
+  if (pairMatch) {
+    const spec = PAIRS[Number(pairMatch[1])];
     return spec ? { clip: norm, ...spec } : null;
   }
   const spec = SLUGS[norm];

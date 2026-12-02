@@ -9,14 +9,14 @@ export const SITE_ORIGIN = 'https://playpokergym.com';
 export const APP_URL = `${SITE_ORIGIN}/web/`;
 
 // Player-to-player shares, then the channels the marketing plan publishes to
-// (see the tagging convention in MARKETING.md), then older entry points.
+// (see the tagging convention in docs/archive/MARKETING.md), then older entry points.
 export const PUBLISHED_REFS = Object.freeze([
   'share', 'invite',
   'youtube', 'tiktok', 'reels', 'x',
   'reddit', 'playmygame', 'webgames',
   'sideproject', 'hn', 'videopoker',
   'instagram', 'facebook',
-  'push', 'guide',
+  'push', 'guide', 'endscreen',
 ]);
 
 // Host -> ref fallback for visitors who arrive without a ?ref= tag. Keys are
@@ -124,12 +124,14 @@ function parseDay(raw) {
 // Repeated params use the first value (URLSearchParams.get).
 export function parseEntryParams(search) {
   const params = new URLSearchParams(search ?? '');
+  const rawRef = params.get('ref');
+  const rawClip = params.get('c') || params.get('clip');
   return {
-    ref: classifyRef(params.get('ref')),
+    ref: classifyRef(rawRef === null ? null : cleanCampaign(rawRef)),
     day: parseDay(params.get('d')),
     practice: params.get('practice') || null,
     drill: params.get('drill') || null,
-    clip: params.get('c') || params.get('clip') || null,
+    clip: rawClip ? (cleanCampaign(rawClip) || null) : null,
     daily: params.get('daily') === '1',
     sh: params.get('sh') || null,
   };

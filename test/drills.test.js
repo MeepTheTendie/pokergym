@@ -225,3 +225,31 @@ test('a named scenario opens its own drill plan, once, in the right game', async
   assert.equal(findDrill('nope'), null);
   assert.equal(drillPlanStartingWith({}, 'blackjack', 'nope'), null);
 });
+
+test('video poker drill hands match their authored strategy labels', async () => {
+  const { VIDEOPOKER_DRILLS } = await import('../src/rpg/drills.js');
+  const { bestHold } = await import('../src/coach/videopoker.js');
+  const { evaluate5 } = await import('../src/evaluate.js');
+  const byId = Object.fromEntries(VIDEOPOKER_DRILLS.map(d => [d.id, d]));
+
+  // vp-low-pair: low pair beats three unsuited high cards.
+  const lowPairHeld = byId['vp-low-pair'].hand.filter((_, i) => bestHold(byId['vp-low-pair'].hand).holds[i]);
+  assert.equal(lowPairHeld.length, 2);
+  assert.equal(lowPairHeld[0].r, 5);
+  assert.equal(lowPairHeld[1].r, 5);
+
+  // vp-oe-straight: 4-card open-ended straight draw, not an already made straight.
+  assert.notEqual(evaluate5(byId['vp-oe-straight'].hand).category, 4);
+  const oeHeld = byId['vp-oe-straight'].hand.filter((_, i) => bestHold(byId['vp-oe-straight'].hand).holds[i]);
+  assert.equal(oeHeld.length, 4);
+
+  // vp-inside-straight: no 4-card flush present.
+  const insideSuits = {};
+  for (const c of byId['vp-inside-straight'].hand) insideSuits[c.s] = (insideSuits[c.s] ?? 0) + 1;
+  assert.ok(Math.max(...Object.values(insideSuits)) < 4);
+
+  // vp-flush-vs-high: 4 to a flush beats unsuited high card.
+  const flushHeld = byId['vp-flush-vs-high'].hand.filter((_, i) => bestHold(byId['vp-flush-vs-high'].hand).holds[i]);
+  assert.equal(flushHeld.length, 4);
+  assert.equal(new Set(flushHeld.map(c => c.s)).size, 1);
+});

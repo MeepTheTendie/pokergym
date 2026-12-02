@@ -57,7 +57,10 @@ export const CLASSES = [
   },
 ];
 
-export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
+export const CLASS_BY_ID = Object.assign(
+  Object.create(null),
+  Object.fromEntries(CLASSES.map((c) => [c.id, c])),
+);
 
 export function startingStats(classId) {
   const cls = CLASS_BY_ID[classId];

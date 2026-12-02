@@ -1,5 +1,5 @@
 import { deserialize, serialize, validMistakeQuiz, validMistakeBox, validMistakeDue, SESSION_HANDS, DAILY_HISTORY_CAP, count, text, game, list, dayKey, isValidProField } from './state.js';
-import { GYMS, GYM_BY_ID } from './gyms.js';
+import { GYM_BY_ID } from './gyms.js';
 import { validDailyGames, validDailyPlan, DAILY_HANDS } from './daily.js';
 
 import { validDrillPlan } from './drills.js';
@@ -19,6 +19,9 @@ const daily = d => d && typeof d === 'object' && !Array.isArray(d) &&
     d.progress.results.length === d.progress.index &&
     (d.progress.plan === undefined || validDailyPlan(d.progress.plan))));
 
+const nonEmptyText = (s, max) => text(s, max) && s.trim().length > 0;
+const uniqueList = (xs, max, check) => list(xs, max, check) && new Set(xs).size === xs.length;
+
 // External backups require stronger validation than legacy local saves.
 export function readBackup(raw) {
   if (typeof raw !== 'string' || raw.length > 100000) throw new Error('Invalid backup');
@@ -27,10 +30,10 @@ export function readBackup(raw) {
       !['xp', 'score', 'streak', 'bestStreak', 'handsPlayed', 'handsOptimal'].every(k => count(p[k])) || p.handsOptimal > p.handsPlayed ||
       p.bestStreak < p.streak ||
       !['focus', 'nerve', 'read'].every(k => count(p.stats?.[k])) ||
-      !list(p.badges, 4, id => Boolean(GYM_BY_ID[id])) ||
-      !list(p.lessonsDone, 4, game) ||
+      !uniqueList(p.badges, 4, id => Boolean(GYM_BY_ID[id])) ||
+      !uniqueList(p.lessonsDone, 4, game) ||
       (p.practice != null && (typeof p.practice !== 'object' || Array.isArray(p.practice) || !Object.entries(p.practice).every(([id, s]) => game(id) && count(s?.played) && count(s?.optimal) && s.optimal <= s.played && (s.recent === undefined || (Array.isArray(s.recent) && s.recent.length <= 20 && s.recent.every(v => typeof v === 'boolean')))))) ||
-      (p.mistakes != null && !list(p.mistakes, 20, m => m && game(m.game) && text(m.situation, 600) && text(m.chosen, 600) && text(m.correction, 1200) && (m.box == null || validMistakeBox(m.box)) && (m.due == null || validMistakeDue(m.due)) && (m.mastered == null || typeof m.mastered === 'boolean') && (m.reviews == null || count(m.reviews)) && (m.quiz == null || validMistakeQuiz(m.quiz, m.game)) && (m.retries == null || (m.quiz && count(m.retries.attempted) && count(m.retries.correct) && m.retries.correct <= m.retries.attempted)))) ||
+      (p.mistakes != null && !list(p.mistakes, 20, m => m && game(m.game) && nonEmptyText(m.situation, 600) && nonEmptyText(m.chosen, 600) && nonEmptyText(m.correction, 1200) && (m.box == null || validMistakeBox(m.box)) && (m.due == null || validMistakeDue(m.due)) && (m.mastered == null || typeof m.mastered === 'boolean') && (m.reviews == null || count(m.reviews)) && (m.quiz == null || validMistakeQuiz(m.quiz, m.game)) && (m.retries == null || (m.quiz && count(m.retries.attempted) && count(m.retries.correct) && m.retries.correct <= m.retries.attempted)))) ||
       (p.activeSession != null && (!session(p.activeSession) || p.activeSession.played >= SESSION_HANDS)) ||
       (p.daily != null && !daily(p.daily)) ||
       (p.sessions != null && !list(p.sessions, 30, s => session(s) && s.played === SESSION_HANDS && text(s.completedAt, 100))) ||

@@ -27,9 +27,10 @@ def pick(+cond: Bool, +a: U32, +b: U32) -> U32:
 def rank_idx(+card: U32) -> U32:
   U32.div(card, U32.from_nat(4n))
 
-# win_code for non-wild variants. min_pair_rank is the variant's threshold
-# (11 for Jacks-or-Better). quad_tiers is 1 when the variant distinguishes
-# quads by rank/kicker (Bonus/Double Double Bonus), else 0.
+# win_code for non-wild variants. min_pair_rank is the variant's 0-based
+# rank_idx threshold (9 for Jacks-or-Better, i.e. JS minPairRank - 2).
+# quad_tiers is 1 when the variant distinguishes quads by rank/kicker
+# (Bonus/Double Double Bonus), else 0.
 def win_code(+c0: U32, +c1: U32, +c2: U32, +c3: U32, +c4: U32, +min_pair_rank: U32, +quad_tiers: U32) -> U32:
   +a = rank_idx(c0)
   +b = rank_idx(c1)
@@ -83,5 +84,5 @@ def win_code(+c0: U32, +c1: U32, +c2: U32, +c3: U32, +c4: U32, +min_pair_rank: U
                     pick(U32.is_eq(cat, U32.from_nat(9n)), w_royal(), w_none()))))))))))
 
 def main() -> U32:
-  # Jacks or Better, pair of jacks -> 2
-  win_code(44, 45, 30, 19, 8, U32.from_nat(11n), U32.from_nat(0n))
+  # Jacks or Better, pair of jacks (cards 36, 37 -> rank_idx 9) -> 2
+  win_code(36, 37, 30, 19, 8, U32.from_nat(9n), U32.from_nat(0n))

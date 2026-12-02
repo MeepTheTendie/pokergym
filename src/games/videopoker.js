@@ -82,7 +82,7 @@ export const VARIANTS = [
   {
     id: 'jacks-or-better',
     name: 'Jacks or Better',
-    short: 'JO B',
+    short: 'JOB',
     ratio: '9/6',
     expectedReturn: 0.9954,
     minPairRank: 11,
@@ -298,8 +298,8 @@ export function winCodeOf(cards, variant = DEFAULT_VARIANT) {
   const choose = (i) => {
     if (i === deuces) {
       const win = rankWin([...base, ...assign], flushPossible);
-      const pay = DEUCES_PAY[win];
-      const bestPay = DEUCES_PAY[best];
+      const pay = variant.pay[win] ?? 0;
+      const bestPay = variant.pay[best] ?? 0;
       if (pay > bestPay || (pay === bestPay && win > best)) best = win;
       return;
     }
@@ -322,11 +322,12 @@ export function rowForWin(variant, win) {
 }
 
 export function payFor(result, variant = DEFAULT_VARIANT) {
-  return payoutForWin(winCodeFor(result, variant), variant);
+  const win = variant.wild && result?.cards ? winCodeOf(result.cards, variant) : winCodeFor(result, variant);
+  return payoutForWin(win, variant);
 }
 
 export function payLabelFor(result, variant = DEFAULT_VARIANT) {
-  const win = winCodeFor(result, variant);
+  const win = variant.wild && result?.cards ? winCodeOf(result.cards, variant) : winCodeFor(result, variant);
   return rowForWin(variant, win)?.label ?? WIN_LABEL[win] ?? WIN_LABEL[WIN.NONE];
 }
 

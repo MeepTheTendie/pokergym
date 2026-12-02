@@ -1,5 +1,5 @@
 import {
-  BLACKJACK_TOTAL, DEALER_STANDS, sumHand, isBlackjack, legalActions,
+  BLACKJACK_TOTAL, DEALER_STANDS, MAX_HANDS, sumHand, isBlackjack, legalActions,
 } from '../games/blackjack.js';
 
 /*
@@ -110,6 +110,8 @@ export function addCard(total, aces, index) {
 const dealerMemo = new Map();
 const buildHitsMemo = new Map();
 const DEALER_MEMO_LIMIT = 400000;
+const BUILD_HITS_MEMO_LIMIT = 50000;
+const STRATEGY_CACHE_LIMIT = 20000;
 
 function signature(counts) {
   // One char per rank instead of number concatenation: the collapsed ten-rank
@@ -230,12 +232,11 @@ export function buildHits(dist, weights, maxHits = MAX_HITS) {
   const hitVal = [];
   if (n === 0) {
     for (let d = 1; d <= maxHits; d++) {
-      const row = Float64Array.from(stand, (x) => (x > 0 ? -1 : -1));
-      best.push(row);
+      best.push(Float64Array.from(stand));
       hitVal.push(new Float64Array(SLOTS).fill(-1));
     }
     const result = { best, hitVal, n };
-    buildHitsMemo.set(key, result);
+    if (buildHitsMemo.size < BUILD_HITS_MEMO_LIMIT) buildHitsMemo.set(key, result);
     return result;
   }
   for (let d = 1; d <= maxHits; d++) {
@@ -261,7 +262,7 @@ export function buildHits(dist, weights, maxHits = MAX_HITS) {
     best.push(row);
   }
   const result = { best, hitVal, n };
-  buildHitsMemo.set(key, result);
+  if (buildHitsMemo.size < BUILD_HITS_MEMO_LIMIT) buildHitsMemo.set(key, result);
   return result;
 }
 
@@ -308,19 +309,39 @@ export function splitEv(counts, cards, upIndex, depth = 0, sharedDist) {
   if (n < 2) return -2;
   const isAces = cards[0].r === 14;
 
+  const isTenRank = cards[0].r >= 10 && cards[0].r <= 13;
+  const nonMatchingTen = cards[0].r === 10 ? 11 : 10;
+
+  // Evaluate one split sub-hand given the split card and the drawn rank.
+  // Because all 10-value cards share one collapsed bucket (TEN) while the
+  // rules only resplit exact-rank pairs (10-10, J-J, Q-Q, K-K), weight a TEN
+  // draw onto a 10-value split card as 1/4 matching rank + 3/4 non-matching
+  // 10-value rank so 10-10 and J/Q/K-pairs are evaluated identically.
+  const evalSubHand = (pool, baseCard, drawnRank, dist, hits, flipped) => {
+    if (isAces) {
+      const pair = flipped ? [{ r: drawnRank, s: 0 }, baseCard] : [baseCard, { r: drawnRank, s: 0 }];
+      return standAgainst(dist, sumHand(pair).total);
+    }
+    if (isTenRank && drawnRank === 10 && depth + 1 < MAX_SPLIT_DEPTH) {
+      const matchCard = { r: baseCard.r, s: 0 };
+      const diffCard = { r: nonMatchingTen, s: 0 };
+      const matchPair = flipped ? [matchCard, baseCard] : [baseCard, matchCard];
+      const diffPair = flipped ? [diffCard, baseCard] : [baseCard, diffCard];
+      const evMatch = bestOf(twoCardOptions(pool, matchPair, upIndex, dist, hits, depth + 1));
+      const evDiff = bestOf(twoCardOptions(pool, diffPair, upIndex, dist, hits, depth + 1));
+      return 0.25 * evMatch + 0.75 * evDiff;
+    }
+    const drawnCard = { r: drawnRank === 10 && isTenRank ? nonMatchingTen : drawnRank, s: 0 };
+    const pair = flipped ? [drawnCard, baseCard] : [baseCard, drawnCard];
+    return bestOf(twoCardOptions(pool, pair, upIndex, dist, hits, depth + 1));
+  };
+
   // Value of one concrete pair of cards, i and j, already dealt to the hands.
   const deal = (pool, rankA, rankB) => {
     const dist = sharedDist ?? dealerDistribution(pool, upIndex);
     const hits = buildHits(dist, pool);
-    const first = { r: rankA, s: 0 };
-    const second = { r: rankB, s: 0 };
-    // Split aces receive one card and must stand, so no choice is left.
-    const a = isAces
-      ? standAgainst(dist, sumHand([cards[0], first]).total)
-      : bestOf(twoCardOptions(pool, [cards[0], first], upIndex, dist, hits, depth + 1));
-    const b = isAces
-      ? standAgainst(dist, sumHand([cards[1], second]).total)
-      : bestOf(twoCardOptions(pool, [second, cards[1]], upIndex, dist, hits, depth + 1));
+    const a = evalSubHand(pool, cards[0], rankA, dist, hits, false);
+    const b = evalSubHand(pool, cards[1], rankB, dist, hits, true);
     return a + b;
   };
 
@@ -355,14 +376,16 @@ function twoCardOptions(counts, cards, upIndex, dist, hits, depth) {
   const options = [
     { action: 'stand', ev: standAgainst(dist, total) },
     { action: 'hit', ev: hits.hitVal[hits.hitVal.length - 1][idx] },
-    { action: 'double', ev: 2 * hitAndStand(counts, total, soft, dist) },
   ];
-  if (cards[0].r === cards[1].r && depth < MAX_SPLIT_DEPTH && !(cards[0].r === 14 && depth > 0)) {
-    // Depth 0 rebuilds the dealer distribution for each hypothetical shoe,
-    // which is the fork that actually matters. Deeper splits reuse the fork they
-    // are already inside instead of rebuilding one per card pair, which is what
-    // keeps a full four-hand search affordable.
-    options.push({ action: 'split', ev: splitEv(counts, cards, upIndex, depth, depth > 0 ? dist : undefined) });
+  if (cards.length === 2) {
+    options.push({ action: 'double', ev: 2 * hitAndStand(counts, total, soft, dist) });
+    if (cards[0].r === cards[1].r && depth < MAX_SPLIT_DEPTH && !(cards[0].r === 14 && depth > 0)) {
+      // Depth 0 rebuilds the dealer distribution for each hypothetical shoe,
+      // which is the fork that actually matters. Deeper splits reuse the fork they
+      // are already inside instead of rebuilding one per card pair, which is what
+      // keeps a full four-hand search affordable.
+      options.push({ action: 'split', ev: splitEv(counts, cards, upIndex, depth, depth > 0 ? dist : undefined) });
+    }
   }
   return options;
 }
@@ -399,13 +422,13 @@ export function unknownPool(round) {
  * different problems, and the shoe is walked without replacement, so the ranks
  * that are left genuinely move the answer.
  */
-function roundKey(round, counts) {
+function roundKey(round, counts, available, remainingSplits) {
   const hand = round.hands[round.activeHand];
   if (!hand) return null;
   const ranks = hand.cards.map((card) => card.r).sort((a, b) => b - a).join('.');
   const pool = [];
   for (let i = 0; i < RANKS; i++) pool.push(counts[i]);
-  return `${ranks}|${round.dealerUpcard.r}|${pool.join(',')}`;
+  return `${ranks}|${round.dealerUpcard.r}|${available.join(',')}|${remainingSplits}|${hand.fromSplit ? 1 : 0}|${pool.join(',')}`;
 }
 
 export function bestAction(round) {
@@ -414,14 +437,16 @@ export function bestAction(round) {
   if (!hand || hand.status !== 'open') return { action: null, ev: 0, alternatives: [], available: [] };
   if (hand.natural) return { action: null, ev: 1.5, alternatives: [], available: [], natural: true };
 
+  const available = legalActions(round);
+  const remainingSplits = Math.max(0, MAX_HANDS - round.hands.length);
+  const startDepth = Math.max(0, MAX_SPLIT_DEPTH - remainingSplits);
   const counts = unknownPool(round);
-  const key = roundKey(round, counts);
+  const key = roundKey(round, counts, available, remainingSplits);
   if (key && STRATEGY_CACHE.has(key)) return STRATEGY_CACHE.get(key);
 
-  const available = legalActions(round);
   const upIndex = cardIndex(round.dealerUpcard.r);
   const dist = dealerDistribution(counts, upIndex);
-  const options = twoCardOptions(counts, hand.cards, upIndex, dist, buildHits(dist, counts), 0)
+  const options = twoCardOptions(counts, hand.cards, upIndex, dist, buildHits(dist, counts), startDepth)
     .filter((o) => available.includes(o.action))
     .map((o) => ({ ...o, label: ACTION_LABEL[o.action] ?? o.action }));
 
@@ -437,7 +462,10 @@ export function bestAction(round) {
     available,
     exact: true,
   };
-  if (key) STRATEGY_CACHE.set(key, result);
+  if (key) {
+    if (STRATEGY_CACHE.size >= STRATEGY_CACHE_LIMIT) STRATEGY_CACHE.clear();
+    STRATEGY_CACHE.set(key, result);
+  }
   return result;
 }
 

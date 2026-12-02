@@ -51,7 +51,10 @@ export const GYMS = [
   },
 ];
 
-export const GYM_BY_ID = Object.fromEntries(GYMS.map((g) => [g.id, g]));
+export const GYM_BY_ID = Object.assign(
+  Object.create(null),
+  Object.fromEntries(GYMS.map((g) => [g.id, g])),
+);
 
 export function gymForClass(classId) {
   const cls = CLASS_BY_ID[classId];
