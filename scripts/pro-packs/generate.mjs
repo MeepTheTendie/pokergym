@@ -3,12 +3,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { seededRng } from '../../src/cards.js';
 import { bestAction, clearCache as clearBjCache, ACTION_LABEL } from '../../src/coach/blackjack.js';
 import { bestHold, clearCache as clearVpCache } from '../../src/coach/videopoker.js';
+import { reasonFor } from '../../src/coach/videopoker-reason.js';
 import { variantById } from '../../src/games/videopoker.js';
 import { playerDraws, bankerDraws } from '../../src/coach/baccarat.js';
-import { roundWith, UPCARDS } from '../../test/blackjack-helpers.mjs';
+import { roundWith } from '../../test/blackjack-helpers.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const outDir = join(__dirname, '../../data/pro-packs');
@@ -16,9 +16,8 @@ mkdirSync(outDir, { recursive: true });
 
 const RANK_NAME = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A' };
 const SUITS = ['s','h','d','c'];
-const SUIT_NAME = { s:'spades', h:'hearts', d:'diamonds', c:'clubs' };
 
-function cardStr(c) { return `${RANK_NAME[c.r]}${c.s}`; }
+function cardStr(c) { return `${RANK_NAME[c.r]}${SUITS[c.s]}`; }
 function handStr(cards) { return cards.map(cardStr).join(' '); }
 function upStr(r) { return r === 14 ? 'A' : r === 10 ? '10' : String(r); }
 function bjHandLabel(ranks) {
@@ -108,8 +107,8 @@ function blackjackPairsSplits() {
     bjSpot('bj-pair-11', [7,7], 8, 'pair-no-split', 'Hit 7s vs 8; splitting is not worth it when the dealer shows strength.'),
     bjSpot('bj-pair-12', [6,6], 6, 'pair-split', 'Split 6s vs 6 (DAS rules): hard 12 improves into two hands against weakness.'),
     bjSpot('bj-pair-13', [6,6], 7, 'pair-no-split', 'Hit 6s vs 7; do not split into a dealer hand that often makes 17.'),
-    bjSpot('bj-pair-14', [4,4], 5, 'pair-4s-no-split', 'Hit 4s vs 5 in this game; you cannot split and 8 is a hand to build, not double.'),
-    bjSpot('bj-pair-15', [4,4], 6, 'pair-4s-no-split', 'Hit 4s vs 6; splitting fours is not available here, so treat it as hard 8.'),
+    bjSpot('bj-pair-14', [4,4], 5, 'pair-4s-split-das', 'Split 4s vs 5 under double-after-split rules: starting two hands against a weak 5 earns more than hitting hard 8.'),
+    bjSpot('bj-pair-15', [4,4], 6, 'pair-4s-split-das', 'Split 4s vs 6 under double-after-split rules: a dealer 6 is vulnerable enough that splitting outperforms hitting hard 8.'),
     bjSpot('bj-pair-16', [3,3], 7, 'pair-split', 'Split 3s vs 7: hard 6 is terrible, and two draws from 3 have better prospects.'),
     bjSpot('bj-pair-17', [2,2], 7, 'pair-split', 'Split 2s vs 7 to break up hard 4 when the dealer is not dominant.'),
     bjSpot('bj-pair-18', [2,2], 3, 'pair-split', 'Split 2s vs 3; hard 4 plays poorly, so start two hands instead.'),
@@ -122,40 +121,27 @@ function blackjackPairsSplits() {
 // 20 Jacks or Better 9/6 hold spots, deterministic hands.
 function jacksOrBetterHolds() {
   const v = variantById('jacks-or-better');
-  const rng = seededRng(0xC0FFEE);
-  const deck = [];
-  for (let r = 2; r <= 14; r++) for (let s = 0; s < 4; s++) deck.push({ r, s });
-  function drawHand() {
-    const d = deck.slice();
-    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [d[i],d[j]]=[d[j],d[i]]; }
-    return d.slice(0, 5);
-  }
-  function holdLabel(holds) {
-    const kept = holds.map((h,i)=>h?i:null).filter(i=>i!==null);
-    if (kept.length === 0) return 'Hold nothing (draw 5)';
-    return `Hold ${kept.map(i => cardStr(spots_hand[i])).join(', ')}`;
-  }
-  // hand-picked + seeded to get clear, varied decisions; we still compute answers from engine.
+  // Hand-picked spots covering varied 9/6 decisions; every answer is computed by the engine.
   const fixedHands = [
     [{r:11,s:0},{r:11,s:1},{r:7,s:2},{r:4,s:3},{r:2,s:0}], // pair of jacks
     [{r:14,s:0},{r:14,s:1},{r:9,s:2},{r:5,s:3},{r:3,s:0}], // pair of aces
     [{r:8,s:0},{r:8,s:1},{r:8,s:2},{r:13,s:3},{r:4,s:0}], // trips
-    [{r:10,s:0},{r:11,s:0},{r:12,s:0},{r:13,s:0},{r:9,s:1}], // 4 to royal
+    [{r:10,s:0},{r:11,s:0},{r:12,s:0},{r:13,s:0},{r:9,s:1}], // 4 to royal (break straight)
     [{r:10,s:0},{r:11,s:0},{r:12,s:0},{r:13,s:0},{r:2,s:1}], // 4 to royal (low kicker)
-    [{r:9,s:0},{r:10,s:0},{r:11,s:0},{r:12,s:0},{r:4,s:1}], // open straight draw? 9-Q
-    [{r:5,s:0},{r:6,s:0},{r:7,s:0},{r:8,s:0},{r:13,s:1}], // 4 to straight flush / open
+    [{r:9,s:0},{r:10,s:0},{r:11,s:0},{r:12,s:0},{r:4,s:1}], // 4 to straight flush (9s-Qs)
+    [{r:5,s:0},{r:6,s:0},{r:7,s:0},{r:8,s:0},{r:13,s:1}], // 4 to straight flush (5s-8s)
     [{r:2,s:0},{r:5,s:0},{r:9,s:0},{r:11,s:0},{r:3,s:1}], // 4 flush (1 high)
     [{r:2,s:0},{r:5,s:0},{r:9,s:0},{r:7,s:0},{r:3,s:1}], // 4 flush (no high)
     [{r:10,s:0},{r:11,s:1},{r:12,s:2},{r:13,s:3},{r:6,s:0}], // open-ended straight draw K-high
-    [{r:14,s:0},{r:13,s:1},{r:12,s:2},{r:11,s:3},{r:2,s:0}], // AKQJ (gutshot/broadway draw context)
+    [{r:14,s:0},{r:13,s:1},{r:12,s:2},{r:11,s:3},{r:2,s:0}], // AKQJ (4-card inside broadway draw)
     [{r:9,s:0},{r:9,s:1},{r:5,s:2},{r:5,s:3},{r:14,s:0}], // two pair
     [{r:11,s:0},{r:11,s:1},{r:11,s:2},{r:11,s:3},{r:4,s:0}], // quads
-    [{r:10,s:0},{r:10,s:1},{r:7,s:2},{r:3,s:3},{r:2,s:0}], // low pair (tens - paying pair)
+    [{r:10,s:0},{r:10,s:1},{r:7,s:2},{r:3,s:3},{r:2,s:0}], // low pair (tens - non-paying pair)
     [{r:9,s:0},{r:9,s:1},{r:14,s:2},{r:13,s:3},{r:4,s:0}], // low pair + 2 high cards
     [{r:14,s:0},{r:13,s:0},{r:12,s:0},{r:5,s:1},{r:2,s:2}], // 3 to royal
-    [{r:14,s:0},{r:11,s:1},{r:8,s:2},{r:4,s:3},{r:2,s:0}], // A + J suited? no, mixed; has high cards
+    [{r:14,s:0},{r:11,s:1},{r:8,s:2},{r:4,s:3},{r:2,s:0}], // unsuited high cards A + J
     [{r:7,s:0},{r:8,s:1},{r:9,s:2},{r:10,s:3},{r:3,s:0}], // open straight draw, no high pair
-    [{r:6,s:0},{r:7,s:0},{r:8,s:0},{r:10,s:1},{r:11,s:2}], // 3 to straight flush-ish? 6,7,8 suited
+    [{r:6,s:0},{r:7,s:0},{r:8,s:0},{r:10,s:1},{r:11,s:2}], // 3 to straight flush (6s-8s)
     [{r:14,s:0},{r:13,s:0},{r:4,s:1},{r:7,s:2},{r:9,s:3}], // suited A,K only
   ];
   const fixedLeaks = [
@@ -164,7 +150,7 @@ function jacksOrBetterHolds() {
     'vp-trips',
     'vp-4-to-royal',
     'vp-4-to-royal',
-    'vp-open-straight-draw',
+    'vp-4-to-straight-flush',
     'vp-4-to-straight-flush',
     'vp-4-to-flush',
     'vp-4-to-flush',
@@ -172,7 +158,7 @@ function jacksOrBetterHolds() {
     'vp-broadway-draw',
     'vp-two-pair',
     'vp-quads',
-    'vp-high-pair',
+    'vp-low-pair',
     'vp-low-pair-vs-high-cards',
     'vp-3-to-royal',
     'vp-hold-high-cards',
@@ -181,9 +167,7 @@ function jacksOrBetterHolds() {
     'vp-suited-high-cards',
   ];
 
-  let spots_hand;
   const spots = fixedHands.slice(0, 20).map((hand, idx) => {
-    spots_hand = hand;
     clearVpCache();
     const result = bestHold(hand, { variant: v });
     const opts = [...result.options].sort((a,b)=>b.ev-a.ev);
@@ -192,7 +176,7 @@ function jacksOrBetterHolds() {
     const evGap = second ? +(best.ev - second.ev).toFixed(6) : 0;
     const keptCards = hand.filter((_,i)=>best.holds[i]);
     const heldIdx = best.holds.map((h,i)=>h?i:null).filter(x=>x!==null);
-    const explanation = explainVp(hand, best.holds, best.ev, second ? (best.ev-second.ev) : 0);
+    const explanation = explainVp(keptCards, best.ev, v);
     return {
       id: `vp96-${String(idx+1).padStart(2,'0')}`,
       leak: fixedLeaks[idx],
@@ -223,25 +207,16 @@ function jacksOrBetterHolds() {
   return packFile('jacks-or-better-holds-96', 'Jacks or Better Holds (9/6)', '20 graded 9/6 Jacks or Better hold decisions using exact draw expected value from the video poker engine.', spots);
 }
 
-function explainVp(hand, holds, ev, gap) {
-  const kept = hand.filter((_,i)=>holds[i]);
-  if (kept.length === 0) return 'No made hand or strong draw is worth keeping, so drawing five new cards has the highest expected return.';
-  if (kept.length === 5) return 'The dealt hand is already a made paying hand; holding all five preserves its full value.';
-  const ranks = kept.map(c=>c.r).sort((a,b)=>a-b);
-  const sameRank = kept.every(c=>c.r===kept[0].r);
-  const suited = kept.every(c=>c.s===kept[0].s);
-  if (sameRank && kept.length >= 2) return `Keeping the ${kept.length === 2 ? 'pair' : kept.length === 3 ? 'three of a kind' : 'four of a kind'} gives the best expected return (${ev.toFixed(3)} credits).`;
-  if (suited && kept.length === 4) return 'Four to a flush is stronger here than breaking it up; hold the four suited cards and draw one.';
-  if (kept.length === 4) return 'The four-card draw has higher expected value than keeping a weaker made piece or drawing more cards.';
-  if (suited && kept.length === 3) return 'Three suited high cards offer strong royal/flush/straight potential; hold them over weaker alternatives.';
-  return `Holding ${kept.map(cardStr).join(', ')} maximizes expected value at ${ev.toFixed(3)} credits for this 9/6 hand.`;
+function explainVp(kept, ev, variant) {
+  const base = reasonFor(kept, variant);
+  const cards = kept.length ? `Holding ${kept.map(cardStr).join(', ')} returns ${ev.toFixed(3)} credits per coin.` : `Redrawing all five returns ${ev.toFixed(3)} credits per coin.`;
+  return `${base} ${cards}`;
 }
 
 // 20 baccarat third-card rule spots.
 function baccaratThirdCardRule() {
   // each spot: setup describes decision point; correctAction is draw/stand; ruleReason from engine.
   const spots = [];
-  let n = 0;
   const add = (id, setup, leak, action, ruleReason, explanation) => {
     spots.push({ id, leak, setup, correctAction: action, correctActionLabel: action === 'draw' ? 'Draw' : 'Stand', engine: { evGap: null, ruleReason }, explanation });
   };
@@ -263,7 +238,7 @@ function baccaratThirdCardRule() {
   add('bac-11', { actor:'banker', bankerTotal:4, playerStood:false, playerThirdValue:1, note:"Player drew a third card with value 1 (Ace)" }, 'bac-third-card', bankerDraws(4,1)?'draw':'stand', 'bankerDraws(4, 1)=false (player third not in 2-7)', 'Banker total 4 draws only when the player third card is 2 through 7.');
   add('bac-12', { actor:'banker', bankerTotal:4, playerStood:false, playerThirdValue:2, note:"Player drew a third card with value 2" }, 'bac-third-card', bankerDraws(4,2)?'draw':'stand', 'bankerDraws(4, 2)=true (player third in 2-7)', 'A player third card of 2 makes banker total 4 draw.');
   add('bac-13', { actor:'banker', bankerTotal:4, playerStood:false, playerThirdValue:7, note:"Player drew a third card with value 7" }, 'bac-third-card', bankerDraws(4,7)?'draw':'stand', 'bankerDraws(4, 7)=true (player third in 2-7)', 'Banker total 4 still draws against a player third card of 7.');
-  add('bac-14', { actor:'banker', bankerTotal:4, playerStood:false, playerThirdValue:8, note:"Player drew a third card with value 8" }, 'bac-third-card', bankerDraws(4,8)?'draw':'stand', 'bankerDraws(4, 8)=false (player third not in 2-7)', 'Banker total 4 stands when the player third card is 8 or higher than 7.');
+  add('bac-14', { actor:'banker', bankerTotal:4, playerStood:false, playerThirdValue:8, note:"Player drew a third card with value 8" }, 'bac-third-card', bankerDraws(4,8)?'draw':'stand', 'bankerDraws(4, 8)=false (player third not in 2-7)', 'Banker total 4 stands when the player third card is 0, 1, 8, or 9.');
   add('bac-15', { actor:'banker', bankerTotal:5, playerStood:false, playerThirdValue:3, note:"Player drew a third card with value 3" }, 'bac-third-card', bankerDraws(5,3)?'draw':'stand', 'bankerDraws(5, 3)=false (player third not in 4-7)', 'Banker total 5 draws only on player third cards 4 through 7; 3 is too low.');
   add('bac-16', { actor:'banker', bankerTotal:5, playerStood:false, playerThirdValue:4, note:"Player drew a third card with value 4" }, 'bac-third-card', bankerDraws(5,4)?'draw':'stand', 'bankerDraws(5, 4)=true (player third in 4-7)', 'With banker total 5, a player third card of 4 triggers a banker draw.');
   add('bac-17', { actor:'banker', bankerTotal:5, playerStood:false, playerThirdValue:7, note:"Player drew a third card with value 7" }, 'bac-third-card', bankerDraws(5,7)?'draw':'stand', 'bankerDraws(5, 7)=true (player third in 4-7)', 'Banker total 5 draws against a player third card of 7.');

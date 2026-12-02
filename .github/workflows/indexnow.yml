@@ -12,6 +12,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: indexnow-production
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -23,22 +27,44 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
+      - name: Verify deployed commit matches checkout
+        id: verify_live
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT_NAME" != "workflow_run" ] || [ -z "$HEAD_SHA" ]; then
+            echo "should_ping=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          live=$(curl --fail --silent --show-error --connect-timeout 10 --max-time 30 https://playpokergym.com/build-info.json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit||"")}catch{}})') || true
+          if [ "$live" = "$HEAD_SHA" ]; then
+            echo "should_ping=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping IndexNow: live build-info.json ($live) != workflow commit ($HEAD_SHA)."
+            echo "should_ping=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Confirm key file is live
+        if: steps.verify_live.outputs.should_ping == 'true'
         run: |
           key=$(tr -d '[:space:]' < scripts/indexnow-key.txt)
-          live=$(curl --fail --silent --show-error "https://playpokergym.com/$key.txt" | tr -d '[:space:]')
+          live=$(curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "https://playpokergym.com/$key.txt" | tr -d '[:space:]')
           [ "$live" = "$key" ] || { echo "key file not live (got '$live')" >&2; exit 1; }
       - name: Submit sitemap URLs to IndexNow
-        run: node scripts/indexnow.mjs | tee indexnow.log
+        if: steps.verify_live.outputs.should_ping == 'true'
+        run: |
+          set -o pipefail
+          node scripts/indexnow.mjs | tee indexnow.log
       - name: Summary
         if: always()
         run: |
+          urls=$([ -f public/sitemap.xml ] && grep -c '<loc>' public/sitemap.xml || echo 0)
           {
             echo "### IndexNow"
-            echo "- Sitemap URLs: $(grep -c '<loc>' public/sitemap.xml)"
-            echo "- Result: $(cat indexnow.log 2>/dev/null || echo 'not run')"
+            echo "- Sitemap URLs: ${urls}"
+            echo "- Result: $(cat indexnow.log 2>/dev/null || echo 'skipped')"
           } >> "$GITHUB_STEP_SUMMARY"

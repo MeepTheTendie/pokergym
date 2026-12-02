@@ -1,7 +1,7 @@
 # Play Poker Gym — full text for assistants
 
 Source: https://playpokergym.com/
-Last updated: 2026-10-26.
+Last updated: 2026-12-02.
 
 ## What it is
 
@@ -167,7 +167,7 @@ Practice: https://playpokergym.com/web/?practice=blackjack&ref=guide
 Double against a 3. Stand against a 2, 7 or 8; hit against 9, 10 or ace.
 Why: Against a weak dealer card, soft 18 is an opportunity: the ace means you cannot bust, so the extra bet costs little.
 Page: https://playpokergym.com/guides/blackjack-soft-18-vs-3-double/
-Practice: https://playpokergym.com/web/?drill=bj-soft18-v10&ref=guide
+Practice: https://playpokergym.com/web/?practice=blackjack&ref=guide
 
 ### 9-9 against a dealer 7: split or stand?
 Stand. Split 9s against 2 through 6, 8 and 9; stand against 7, 10 and ace.
@@ -188,8 +188,8 @@ Page: https://playpokergym.com/guides/blackjack-1010-vs-6-stand/
 Practice: https://playpokergym.com/web/?drill=bj-tt-v6&ref=guide
 
 ### What does 9/6 mean in Jacks or Better?
-Nine for a full house and six for a flush, per five coins wagered. It is the best common Jacks or Better table.
-Why: The full-house and flush payouts set the game’s return. Dropping to 8/5 costs about 0.5% and turns a near-break-even game into a worse one.
+Nine for a full house and six for a flush, per single coin wagered (45 and 30 on a five-coin bet). It is the best common Jacks or Better table.
+Why: The full-house and flush payouts set the game’s return. Dropping from 9/6 to 8/5 costs about 2.2% (from 99.54% down to 97.30%), turning a near-break-even game into a much pricier one.
 Page: https://playpokergym.com/guides/video-poker-96-pay-table/
 Practice: https://playpokergym.com/web/?practice=videopoker&ref=guide
 
@@ -207,7 +207,7 @@ Practice: https://playpokergym.com/web/?practice=baccarat&ref=guide
 
 ### Flush draw on the turn: odds you hit?
 About 19.6% — roughly one time in five.
-Why: On the turn you have seen six cards: your two, the board’s four, and the turn. That leaves 46 unseen, nine of which make your flush.
+Why: On the turn you have seen six cards: your two hole cards and the four cards on the board (flop plus turn). That leaves 46 unseen, nine of which make your flush.
 Page: https://playpokergym.com/guides/holdem-flush-draw-turn-odds/
 Practice: https://playpokergym.com/web/?practice=holdem&ref=guide
 
@@ -315,7 +315,7 @@ Practice: https://playpokergym.com/web/?practice=blackjack&ref=guide
 
 ### 13 against a dealer 2: hit or stand?
 Stand. Thirteen against a 2 is a stand, while 12 against a 2 is a hit.
-Why: Both hands win only when the dealer busts, and a dealer 2 busts about 35% of the time. What separates them is what you can draw without busting. A 12 busts on ten-value cards only, five ranks out of thirteen. A 13 busts on a 9 as well as every ten-value card, six ranks.
+Why: Both hands win only when the dealer busts, and a dealer 2 busts about 35% of the time. What separates them is what you can draw without busting. A 12 busts on ten-value cards only, four ranks out of thirteen (10, J, Q, K). A 13 busts on a 9 as well as every ten-value card, five ranks.
 Page: https://playpokergym.com/guides/blackjack-13-vs-2-stand/
 Practice: https://playpokergym.com/web/?practice=blackjack&ref=guide
 

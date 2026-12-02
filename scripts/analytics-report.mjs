@@ -378,8 +378,14 @@ export function aggregateSources(people = [], daysByPerson = new Map()) {
     if (days > 1) row.returned += 1;
     rows.set(label, row);
   }
-  const order = ['YouTube', 'Instagram', 'Facebook', 'Reddit', 'TikTok', 'X', 'Direct', 'Unknown', 'Other'];
-  const out = order.filter(label => rows.has(label)).map(label => rows.get(label));
+  const order = [
+    'YouTube', 'Instagram', 'Facebook', 'Reddit', 'TikTok', 'X',
+    'ChatGPT', 'Perplexity', 'Claude', 'Gemini', 'Copilot',
+    'Direct', 'Unknown', 'Other',
+  ];
+  const seen = new Set(order);
+  const extra = [...rows.keys()].filter(label => !seen.has(label)).sort();
+  const out = [...order, ...extra].filter(label => rows.has(label)).map(label => rows.get(label));
   const total = {
     source: 'TOTAL', visitors: out.reduce((n, r) => n + r.visitors, 0),
     started: out.reduce((n, r) => n + r.started, 0),

@@ -10,9 +10,17 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const staging = await mkdtemp(path.join(tmpdir(), 'pokergym-itch-'));
 try {
   await build(staging);
-  // Ship the complete recall-to-practice routine without requiring the cloud host.
-  await rm(path.join(staging, 'guides'), { recursive: true, force: true });
-  await rm(path.join(staging, 'sitemap.xml'), { force: true });
+  // Ship the complete recall-to-practice routine without cloud-only pages,
+  // checkout/Pro pages, crawler metadata, or the root service worker.
+  for (const drop of ['guides', 'pro', 'about', 'sitemap.xml', 'robots.txt', 'llms.txt', 'llms-full.txt', 'sw.js', 'og.png']) {
+    await rm(path.join(staging, drop), { recursive: true, force: true });
+  }
+  try {
+    const indexNowKey = (await readFile(path.join(root, 'scripts/indexnow-key.txt'), 'utf8')).trim();
+    if (/^[0-9a-f]{32}$/.test(indexNowKey)) {
+      await rm(path.join(staging, `${indexNowKey}.txt`), { force: true });
+    }
+  } catch {}
   const sitePath = path.join(staging, 'web/site.css');
   await writeFile(sitePath, localStylesheet(await readFile(sitePath, 'utf8')));
   // Privacy shares the site header/footer; its trainer links are already relative.

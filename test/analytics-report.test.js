@@ -319,3 +319,21 @@ test('the zero-decision audit ignores starts before decision_made existed', () =
   assert.match(sql, /decision_made/);
   assert.match(sql, /HAVING/);
 });
+
+test('AI assistant referral sources are preserved and reconcile to total visitors', () => {
+  const people = [
+    { person_id: 'p1', source: 'chatgpt.com', starts: 1, completes: 1, days: 2 },
+    { person_id: 'p2', source: 'perplexity.ai', starts: 1, completes: 0, days: 1 },
+    { person_id: 'p3', source: 'claude.ai', starts: 0, completes: 0, days: 1 },
+    { person_id: 'p4', source: 'gemini.google.com', starts: 1, completes: 1, days: 1 },
+    { person_id: 'p5', source: 'copilot.microsoft.com', starts: 0, completes: 0, days: 1 },
+    { person_id: 'p6', source: 'direct', starts: 1, completes: 1, days: 1 },
+  ];
+  const { rows, total } = aggregateSources(people);
+  const labels = rows.map(r => r.source);
+  for (const ai of ['ChatGPT', 'Perplexity', 'Claude', 'Gemini', 'Copilot']) {
+    assert.ok(labels.includes(ai), `missing AI source ${ai}`);
+  }
+  assert.equal(total.visitors, people.length);
+  assert.equal(rows.reduce((n, r) => n + r.visitors, 0), people.length);
+});
