@@ -14,9 +14,9 @@ for (const entry of ['web', 'src', 'guides', 'pro', 'about', 'build-info.json'])
 await mkdir(path.join(output, 'web'), { recursive: true });
 // Explicit allowlist: never publish harnesses, screenshots, credentials or node_modules.
 const files = ['index.html', 'app.js', 'audio.js', 'sound-controls.js', 'haptics.js', 'vp-coach-worker.js',
-  'characters.js', 'styles.css', 'manifest.webmanifest',
+  'vp-worker-client.js', 'characters.js', 'styles.css', 'manifest.webmanifest',
   'icon.svg', 'icon-maskable.svg', 'offline.js', 'feedback.js', 'privacy.html',
-  'posthog-loader.js', 'push.js', 'landing.js', 'site.css', 'pro.html'];
+  'posthog-loader.js', 'push.js', 'landing.js', 'site.css'];
 for (const file of files) await cp(path.join(root, 'web', file), path.join(output, 'web', file));
 for (const folder of ['assets', 'fonts']) {
   await mkdir(path.join(output, 'web', folder), { recursive: true });
@@ -27,7 +27,10 @@ for (const folder of ['assets', 'fonts']) {
 for (const entry of await readdir(path.join(root, 'web'))) {
   if (/^icon-(?:192|512|maskable-512)\.png$/.test(entry)) await cp(path.join(root, 'web', entry), path.join(output, 'web', entry));
 }
-await cp(path.join(root, 'src'), path.join(output, 'src'), { recursive: true });
+await cp(path.join(root, 'src'), path.join(output, 'src'), {
+  recursive: true,
+  filter: (srcPath) => !srcPath.endsWith('.bend'),
+});
 
 // Optional: compile the verified Bend reference (src/evaluate.bend) into the
 // build output when the bend toolchain is available. The app keeps using the
@@ -75,7 +78,7 @@ await cp(path.join(root, 'public/guides'), path.join(output, 'guides'), { recurs
 await cp(path.join(root, 'web/og.png'), path.join(output, 'og.png'));
 await cp(path.join(root, 'web/mascot.webp'), path.join(output, 'mascot.webp'));
 await cp(path.join(root, 'web/coach-shot.webp'), path.join(output, 'coach-shot.webp'));
-const NOT_PRECACHED = new Set(['/web/sw.js', '/web/og.png', '/og.png']);
+const NOT_PRECACHED = new Set(['/web/sw.js', '/web/og.png', '/og.png', '/web/landing.js', '/src/evaluate.mjs']);
 const assets = [];
 async function collect(folder) {
   for (const entry of await readdir(path.join(output, folder), { withFileTypes: true })) {

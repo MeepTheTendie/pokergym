@@ -98,3 +98,32 @@ test('pro pack: baccarat third-card rule (20) match engine', () => {
     assert.equal(action, spot.correctAction, `${spot.id}: engine ${action} != ${spot.correctAction} (${spot.engine.ruleReason})`);
   }
 });
+
+test('pro packs have valid card string formatting and explanations consistent with engine actions', () => {
+  const CARD_RE = /^([2-9]|10|[JQKA])[shdc]$/;
+  const vp = loadPack('jacks-or-better-holds-96');
+  for (const spot of vp.spots) {
+    for (const c of spot.setup.hand) {
+      assert.match(c.card, CARD_RE, `${spot.id}: malformed card ${c.card}`);
+    }
+    for (const c of spot.correctAction.heldCards) {
+      assert.match(c, CARD_RE, `${spot.id}: malformed held card ${c}`);
+    }
+    for (const alt of spot.engine.alternatives) {
+      for (const c of alt.heldCards) {
+        assert.match(c, CARD_RE, `${spot.id}: malformed alternative card ${c}`);
+      }
+    }
+    assert.doesNotMatch(spot.setup.handDisplay, /\b(10|[2-9JQKA])[0-3]\b/, `${spot.id}: numeric suit leaked`);
+  }
+  const twoPair = vp.spots.find(s => s.id === 'vp96-12');
+  assert.match(twoPair.explanation, /two pair/i);
+  assert.doesNotMatch(twoPair.explanation, /four-card draw/i);
+
+  const pairs = loadPack('blackjack-pairs-splits');
+  for (const spot of pairs.spots) {
+    if (spot.correctAction === 'split') {
+      assert.doesNotMatch(spot.explanation, /cannot split|not available|do not split/i, `${spot.id}: explanation contradicts split`);
+    }
+  }
+});

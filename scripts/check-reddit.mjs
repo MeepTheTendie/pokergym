@@ -93,15 +93,19 @@ async function main() {
   const rows = await hogql(key, QUERY);
 
   const bySource = new Map();
+  const d1Cutoff = addDays(today, -2);
+  const d7Cutoff = addDays(today, -8);
   for (const row of rows) {
-    const entry = bySource.get(row.source) ?? { people: 0, d1: 0, d1Played: 0, d7: 0, d7People: 0 };
+    const entry = bySource.get(row.source) ?? { people: 0, d1: 0, d1Played: 0, d1People: 0, d7: 0, d7People: 0 };
     const people = Number(row.people);
-    const d1Mature = row.cohort_day < today;
-    const d7Mature = row.cohort_day <= addDays(today, -7);
+    const d1Mature = row.cohort_day <= d1Cutoff;
+    const d7Mature = row.cohort_day <= d7Cutoff;
     entry.people += people;
-    entry.d1 += Number(row.d1_returned);
-    entry.d1Played += Number(row.d1_played);
-    if (d1Mature) entry.d1People = (entry.d1People ?? 0) + people;
+    if (d1Mature) {
+      entry.d1People += people;
+      entry.d1 += Number(row.d1_returned);
+      entry.d1Played += Number(row.d1_played);
+    }
     if (d7Mature) {
       entry.d7People += people;
       entry.d7 += Number(row.d7_returned);
@@ -119,7 +123,7 @@ async function main() {
       pad(source, 18) +
       pad(s.people, 8) +
       pad(s.d1, 6) +
-      pad(pct(s.d1, s.d1People ?? s.people), 8) +
+      pad(pct(s.d1, s.d1People), 8) +
       pad(s.d1Played, 12) +
       pad(s.d7, 6) +
       pad(s.d7People, 11)
@@ -133,7 +137,7 @@ async function main() {
     return;
   }
 
-  console.log(`Reddit: ${reddit.d1} of ${reddit.d1People ?? reddit.people} mature visitors returned D1 (${pct(reddit.d1, reddit.d1People ?? reddit.people)}), ${reddit.d1Played} of them played.`);
+  console.log(`Reddit: ${reddit.d1} of ${reddit.d1People} mature visitors returned D1 (${pct(reddit.d1, reddit.d1People)}), ${reddit.d1Played} of them played.`);
   console.log(`Reddit D7: ${reddit.d7} of ${reddit.d7People} mature visitors returned within 7 days.`);
 
   const redditDays = rows

@@ -53,3 +53,33 @@ test('fresh daily state and external backup cap follow the same definitions', ()
   profile.daily.history.push({ ...row });
   assert.throws(() => writeBackup(profile), /Invalid backup/);
 });
+
+test('prototype-chain keys, corrupt daily fields, duplicates, invalid dates, and blank mistakes are rejected or sanitized', async () => {
+  const { createProfile, deserialize, sanitizeProfile } = await import('../src/rpg/state.js');
+  const { readBackup, writeBackup } = await import('../src/rpg/backup.js');
+
+  const protoPoison = { ...createProfile('scholar'), classId: 'toString', gym: 'constructor', badges: ['valueOf'] };
+  assert.equal(deserialize(JSON.stringify(protoPoison)), null);
+  assert.throws(() => readBackup(JSON.stringify(protoPoison)), /Invalid backup/);
+  assert.equal(sanitizeProfile(protoPoison), null);
+
+  // sanitizeProfile must always produce a daily object that writeBackup accepts.
+  const corruptDaily = {
+    ...createProfile('scholar'),
+    daily: { lastKey: 'not-a-date', streak: 5, best: 2, restKey: '2026-02-30', history: [{ bad: true }, 'nope'] },
+  };
+  const clean = sanitizeProfile(corruptDaily);
+  assert.equal(clean.daily.lastKey, null);
+  assert.equal(clean.daily.restKey, null);
+  assert.equal(clean.daily.best, 5);
+  assert.deepEqual(clean.daily.history, []);
+  assert.doesNotThrow(() => writeBackup(clean));
+
+  // Duplicate badges/lessons, blank mistakes, invalid calendar dates, bad lifetime exp rejected.
+  const base = createProfile('scholar');
+  assert.throws(() => readBackup(JSON.stringify({ ...base, badges: ['pokergym', 'pokergym'] })), /Invalid backup/);
+  assert.throws(() => readBackup(JSON.stringify({ ...base, lessonsDone: ['blackjack', 'blackjack'] })), /Invalid backup/);
+  assert.throws(() => readBackup(JSON.stringify({ ...base, mistakes: [{ game: 'blackjack', situation: '   ', chosen: 'hit', correction: 'stand' }] })), /Invalid backup/);
+  assert.throws(() => readBackup(JSON.stringify({ ...base, daily: { ...base.daily, lastKey: '2026-02-30' } })), /Invalid backup/);
+  assert.throws(() => readBackup(JSON.stringify({ ...base, pro: { tier: 'lifetime', exp: 999 } })), /Invalid backup/);
+});

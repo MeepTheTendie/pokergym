@@ -10,6 +10,7 @@
 // allowed here.) 'unsafe-inline' is allowed only for styles because the markup
 // uses style="" attributes.
 export const SECURITY_HEADERS = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
   'x-content-type-options': 'nosniff',
   // Modern guidance: disable the buggy legacy XSS auditor; CSP supersedes it.
   'x-xss-protection': '0',

@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { handleProApi, handleKofiWebhook, handleProRestore, isProApiPath } from '../worker/pro.js';
+import { verifyProCode } from '../src/rpg/pro.js';
 import worker from '../worker/index.js';
+
+const TEST_FIXTURE = JSON.parse(
+  readFileSync(new URL('./fixtures/pro-test-keys.json', import.meta.url), 'utf8'),
+);
 
 function envWith(overrides = {}) {
   return { ...overrides };
@@ -96,12 +102,7 @@ function makeKv() {
   };
 }
 
-const PRIVATE_KEY_JWK = {
-  crv: 'Ed25519',
-  d: '_k7eoIsIWYI7Lsn7u8qEXRhh73kA5leycOz-26KrNd0',
-  x: '0nj7E167ATXNSmUS3p4KiEtAb10cf3ypp1VE6zWekz8',
-  kty: 'OKP',
-};
+const PRIVATE_KEY_JWK = TEST_FIXTURE.privateKeyJwk;
 
 function configuredEnv(overrides = {}) {
   return {
@@ -175,4 +176,83 @@ test('Ko-fi shop order containing lifetime item grants lifetime Pro', async () =
   const keys = [...env.PRO_ENTITLEMENTS.store.keys()];
   assert.ok(keys.some(k => k.startsWith('email:')), 'stores entitlement by email hash');
   assert.equal(env.PRO_ENTITLEMENTS.store.get('msg:msg-shop-life-1'), '1', 'dedupes by message id');
+});
+
+test('end-to-end: Worker-minted Ko-fi codes restore and pass client verifyProCode', async () => {
+  const env = configuredEnv({ PRO_LIFETIME_ITEM: 'LIFETIME29' });
+  // Lifetime via Ko-fi form-urlencoded payload with UUID message_id.
+  const kofiPayload = {
+    verification_token: 'tok',
+    type: 'Shop Order',
+    email: 'Buyer@Example.com',
+    amount: '29.00',
+    message_id: '550e8400-e29b-41d4-a716-446655440000',
+    shop_items: [{ direct_link_code: 'LIFETIME29' }],
+  };
+  const hookRes = await handleKofiWebhook(new Request('https://playpokergym.com/api/kofi', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ data: JSON.stringify(kofiPayload) }).toString(),
+  }), env);
+  assert.equal(hookRes.status, 200);
+  assert.equal(hookRes.headers.get('x-content-type-options'), 'nosniff');
+
+  const restoreRes = await handleProRestore(new Request('https://playpokergym.com/api/pro/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'https://playpokergym.com' },
+    body: JSON.stringify({ email: 'buyer@example.com' }),
+  }), env);
+  assert.equal(restoreRes.status, 200);
+  const restored = await restoreRes.json();
+  assert.equal(restored.ok, true);
+  assert.equal(restored.tier, 'lifetime');
+
+  const verified = await verifyProCode(restored.code, Math.floor(Date.now() / 1000), {
+    publicKeyJwk: TEST_FIXTURE.publicKeyJwk,
+  });
+  assert.ok(verified, 'Worker-minted code must verify on the client');
+  assert.equal(verified.tier, 'lifetime');
+  assert.match(verified.id, /^[A-Za-z0-9]{8}$/);
+
+  // Delayed monthly Subscription webhook must NOT downgrade existing lifetime entitlement.
+  const subRes = await handleKofiWebhook(kofiRequest({
+    verification_token: 'tok',
+    type: 'Subscription',
+    email: 'buyer@example.com',
+    amount: '6.00',
+    message_id: 'sub-after-lifetime-1',
+  }), env);
+  assert.equal(subRes.status, 200);
+  assert.deepEqual(await subRes.json(), { ok: true, tier: 'lifetime', preserved: true });
+
+  const restoreAfter = await (await handleProRestore(new Request('https://playpokergym.com/api/pro/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'buyer@example.com' }),
+  }), env)).json();
+  assert.equal(restoreAfter.tier, 'lifetime');
+});
+
+test('Pro endpoints enforce auth, method, cross-site origin, amount, and expiry checks', async () => {
+  const env = configuredEnv({ PRO_LIFETIME_ITEM: 'LIFETIME29' });
+  assert.equal((await handleKofiWebhook(new Request('https://playpokergym.com/api/kofi', { method: 'GET' }), env)).status, 405);
+  assert.equal((await handleKofiWebhook(kofiRequest({ verification_token: 'wrong', type: 'Subscription', email: 'a@b.com' }), env)).status, 401);
+  assert.equal((await handleKofiWebhook(kofiRequest({ verification_token: 'tok', type: 'Subscription', amount: '0', email: 'a@b.com' }), env)).status, 200);
+  assert.equal(env.PRO_ENTITLEMENTS.store.size, 0, 'zero-amount subscription is ignored');
+
+  // Cross-site restore request is blocked.
+  const cross = await handleProRestore(new Request('https://playpokergym.com/api/pro/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+    body: JSON.stringify({ email: 'a@b.com' }),
+  }), env);
+  assert.equal(cross.status, 403);
+
+  // Unknown email returns 404.
+  const missing = await handleProRestore(new Request('https://playpokergym.com/api/pro/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'nobody@example.com' }),
+  }), env);
+  assert.equal(missing.status, 404);
 });

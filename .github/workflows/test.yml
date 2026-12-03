@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -116,10 +116,19 @@ jobs:
           npm run bend:proofs
 
   # Keep the branch-protection check name "test" while the actual work runs in
-  # parallel jobs above. This job is green only when every required job passed.
+  # parallel jobs above. Runs always() and explicitly fails if any dependency
+  # did not succeed so GitHub branch protection can never treat a skipped job
+  # as passing.
   test:
     name: test
+    if: always()
     needs: [unit-release, browser-core, browser-offline, browser-storage, bend]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - run: echo "All required test jobs passed."
+      - name: Verify all required jobs passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          node -e 'const r = JSON.parse(process.env.RESULTS); if (!r.length || r.some(x => x !== "success")) { console.error("Required job failed:", r); process.exit(1); }'
+          echo "All required test jobs passed."

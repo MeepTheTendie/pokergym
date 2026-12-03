@@ -100,13 +100,16 @@ test('Double Double Bonus teaches the kicker discard on four aces', () => {
 });
 
 test('pair pays stay the same under every pair-paying variant, and nothing under Deuces', () => {
-  // A lone pair of kings is a win on a Jacks-or-better table and no win at all
-  // on Deuces Wild, where only three of a kind or better pays.
-  const kings = evaluate5([c(13, 's'), c(13, 'h'), c(7, 'd'), c(4, 'c'), c(2, 's')]);
+  // A lone pair of kings (no wild deuces) is a win on a Jacks-or-better table
+  // and no win at all on Deuces Wild, where only three of a kind or better pays.
+  const kings = evaluate5([c(13, 's'), c(13, 'h'), c(7, 'd'), c(4, 'c'), c(3, 's')]);
   for (const v of VARIANTS) {
     if (v.minPairRank > 14) assert.equal(payFor(kings, v), 0, v.id);
     else assert.equal(payFor(kings, v), v.pay[WIN.JACKS], v.id);
   }
+  // With a wild deuce, K-K-2 becomes Three of a Kind and pays 1 in Deuces Wild.
+  const kingsWithDeuce = evaluate5([c(13, 's'), c(13, 'h'), c(7, 'd'), c(4, 'c'), c(2, 's')]);
+  assert.equal(payFor(kingsWithDeuce, variantById('deuces-wild')), 1);
 });
 
 test('a rigged draw pays the active variant table', () => {

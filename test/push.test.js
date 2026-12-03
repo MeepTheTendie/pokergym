@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  b64urlEncode, b64urlDecode, validSubscription, subscriptionId,
+  b64urlEncode, b64urlDecode, validSubscription, validateSubscriptionKey, subscriptionId,
   encryptPayload, vapidToken, sendPush,
 } from '../worker/push.js';
 
@@ -86,8 +86,9 @@ test('VAPID token is a signed ES256 JWT for the push service origin', async () =
   const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
   const publicRaw = b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
   const token = await vapidToken('https://push.example.test/send/abc', jwk.d, 'mailto:test@example.com', 1000, publicRaw);
-  const [header, claims, signature] = token.split('.');
-  assert.equal(header.split('.').length, 1);
+  const parts = token.split('.');
+  assert.equal(parts.length, 3);
+  const [header, claims, signature] = parts;
   assert.deepEqual(JSON.parse(new TextDecoder().decode(b64urlDecode(header))), { typ: 'JWT', alg: 'ES256' });
   const parsed = JSON.parse(new TextDecoder().decode(b64urlDecode(claims)));
   assert.equal(parsed.aud, 'https://push.example.test');
@@ -116,4 +117,23 @@ test('sendPush posts aes128gcm with a vapid authorization header', async () => {
   assert.match(seen.init.headers.Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
   assert.ok(seen.init.headers.Authorization.endsWith(publicRaw));
   assert.equal(seen.init.headers.TTL, '86400');
+});
+
+test('subscription crypto validation rejects malformed or off-curve p256dh keys', async () => {
+  const { subscription } = await fakeSubscription();
+  assert.equal(await validateSubscriptionKey(subscription), true);
+
+  // 65 zero bytes lack 0x04 uncompressed prefix.
+  const zeros = b64urlEncode(new Uint8Array(65));
+  assert.equal(validSubscription({ ...subscription, keys: { ...subscription.keys, p256dh: zeros } }), false);
+  assert.equal(await validateSubscriptionKey({ ...subscription, keys: { ...subscription.keys, p256dh: zeros } }), false);
+
+  // 0x04 followed by 64 zero bytes is not a valid point on P-256.
+  const offCurveBytes = new Uint8Array(65);
+  offCurveBytes[0] = 0x04;
+  const offCurve = b64urlEncode(offCurveBytes);
+  assert.equal(await validateSubscriptionKey({ ...subscription, keys: { ...subscription.keys, p256dh: offCurve } }), false);
+
+  // Standard base64 characters rejected by b64urlDecode.
+  assert.throws(() => b64urlDecode('abc+def/=='));
 });

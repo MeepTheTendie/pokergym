@@ -201,3 +201,22 @@ test('a free profile carries pro=false and free features are unchanged by unlock
   assert.deepEqual(unlocked.stats, p.stats);
   assert.deepEqual(unlocked.daily, p.daily);
 });
+
+test('restorePro supports injected publicKeyJwk and never downgrades lifetime or longer monthly', async () => {
+  const fresh = await subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const pubJwk = await subtle.exportKey('jwk', fresh.publicKey);
+  const customCode = await mint(fresh.privateKey, { t: 'lifetime', exp: 0, id: 'INJ12345' });
+  assert.deepEqual(await verifyProCode(customCode, NOW, { publicKeyJwk: pubJwk }), { tier: 'lifetime', exp: 0, id: 'INJ12345' });
+
+  const lifeCode = await mint(await getTestKey(), { t: 'lifetime', exp: 0, id: 'LIFE0001' });
+  const monthShort = await mint(await getTestKey(), { t: 'monthly', exp: NOW + 10 * DAY, id: 'MON00001' });
+  const monthLong = await mint(await getTestKey(), { t: 'monthly', exp: NOW + 60 * DAY, id: 'MON00002' });
+
+  let p = await restorePro(createProfile('scholar'), lifeCode, NOW);
+  p = await restorePro(p, monthShort, NOW);
+  assert.deepEqual(p.pro, { tier: 'lifetime', exp: 0 }, 'lifetime is not downgraded to monthly');
+
+  let m = await restorePro(createProfile('scholar'), monthLong, NOW);
+  m = await restorePro(m, monthShort, NOW);
+  assert.deepEqual(m.pro, { tier: 'monthly', exp: NOW + 60 * DAY }, 'longer monthly expiry is preserved');
+});

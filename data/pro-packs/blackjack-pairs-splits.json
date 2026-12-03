@@ -570,7 +570,7 @@
     },
     {
       "id": "bj-pair-14",
-      "leak": "pair-4s-no-split",
+      "leak": "pair-4s-split-das",
       "setup": {
         "playerRanks": [
           4,
@@ -609,11 +609,11 @@
           }
         ]
       },
-      "explanation": "Hit 4s vs 5 in this game; you cannot split and 8 is a hand to build, not double."
+      "explanation": "Split 4s vs 5 under double-after-split rules: starting two hands against a weak 5 earns more than hitting hard 8."
     },
     {
       "id": "bj-pair-15",
-      "leak": "pair-4s-no-split",
+      "leak": "pair-4s-split-das",
       "setup": {
         "playerRanks": [
           4,
@@ -652,7 +652,7 @@
           }
         ]
       },
-      "explanation": "Hit 4s vs 6; splitting fours is not available here, so treat it as hard 8."
+      "explanation": "Split 4s vs 6 under double-after-split rules: a dealer 6 is vulnerable enough that splitting outperforms hitting hard 8."
     },
     {
       "id": "bj-pair-16",

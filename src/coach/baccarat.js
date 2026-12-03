@@ -237,7 +237,7 @@ function betSelectQuiz() {
     prompt: 'Full-shoe baccarat with a 5% banker commission. Which side has the lowest house edge?',
     options: ['BANKER', 'PLAYER', 'TIE'],
     correct: 'BANKER',
-    reason: `Banker ${pct(evs.banker)} house edge. Player ${pct(evs.player)}. Tie ${pct(evs.tie)}. Banker loses the least.`,
+    reason: `Banker ${(-evs.banker * 100).toFixed(2)}% house edge (${pct(evs.banker)} EV). Player ${(-evs.player * 100).toFixed(2)}%. Tie ${(-evs.tie * 100).toFixed(2)}%. Banker loses the least.`,
     deal: true,
   };
 }
@@ -252,7 +252,7 @@ function commissionQuiz(r01) {
     prompt: `You win a banker bet of ${bet} units with a 5% commission taken. How many units do you keep from the winnings, not counting your original stake?`,
     options: [units(won), units(low), units(distractor)],
     correct: units(won),
-    reason: `${bet} × 0.95 = ${won}. Banker pays 0.95:1 after the 5% commission, not 1:1. It is still the best bet at a -1.06% house edge.`,
+    reason: `${bet} × 0.95 = ${won}. Banker pays 0.95:1 after the 5% commission, not 1:1. It is still the best bet at a 1.06% house edge.`,
     deal: false,
   };
 }

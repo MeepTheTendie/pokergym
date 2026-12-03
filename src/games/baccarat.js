@@ -130,9 +130,11 @@ export function newRound(rng = Math.random, betOn = 'player', amount = 1, decks 
   if (betOn === 'player') {
     payout = result === 'player' ? amount * PAY_TABLE.player : result === 'tie' ? 0 : -amount;
   } else if (betOn === 'banker') {
-    payout = result === 'banker' ? amount * PAY_TABLE.banker : result === 'tie' ? 0 : -amount;
+    payout = result === 'banker' ? Math.round(amount * PAY_TABLE.banker * 100) / 100 : result === 'tie' ? 0 : -amount;
   } else if (betOn === 'tie') {
     payout = result === 'tie' ? amount * PAY_TABLE.tie : -amount;
+  } else {
+    throw new Error(`Invalid baccarat bet: ${betOn}`);
   }
 
   const log = [
@@ -158,6 +160,3 @@ export function newRound(rng = Math.random, betOn = 'player', amount = 1, decks 
     log,
   };
 }
-
-export function setHolds() { return null; }
-export function toggleHold() { return null; }

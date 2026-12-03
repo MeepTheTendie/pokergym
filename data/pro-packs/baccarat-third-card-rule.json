@@ -249,7 +249,7 @@
         "evGap": null,
         "ruleReason": "bankerDraws(4, 8)=false (player third not in 2-7)"
       },
-      "explanation": "Banker total 4 stands when the player third card is 8 or higher than 7."
+      "explanation": "Banker total 4 stands when the player third card is 0, 1, 8, or 9."
     },
     {
       "id": "bac-15",

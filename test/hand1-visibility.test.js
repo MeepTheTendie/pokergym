@@ -63,3 +63,9 @@ test('the first-hand nudge sits where the player can read it', () => {
   assert.match(html, /<div class="statusbox">[\s\S]*?id="firstNudge"[\s\S]*?id="potentialText"/);
   assert.equal((html.match(/id="firstNudge"/g) ?? []).length, 1);
 });
+
+test('reveal: hidden bar (barTop 0), off-viewport barTop, and omitted arg behave safely', () => {
+  assert.equal(revealDelta(), 0);
+  assert.equal(revealDelta({ cardBottom: 400, controlBottom: 450, viewportHeight: 740, barTop: 0 }), 0);
+  assert.equal(revealDelta({ cardBottom: 800, controlBottom: 850, viewportHeight: 740, barTop: 900 }), 800 - (740 - REVEAL_GAP));
+});

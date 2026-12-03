@@ -10,7 +10,7 @@ export const GAME = {
   doubleAfterSplit: true,
   resplitAces: false,
   surrender: false,
-  peek: false,
+  peek: true,
 };
 
 export const PAY_TABLE = {
@@ -107,7 +107,7 @@ export function newRound(rng = Math.random, { bet = BET, decks = GAME.decks, pla
   round.hands[0].natural = isBlackjack(round.hands[0].cards);
   round.log.push('TWO CARDS EACH. THE DEALER SHOWS ONE. THE OTHER ONE STAYS FACE DOWN. THE DEALER CHECKS FOR BLACKJACK.');
   if (round.hands[0].natural || isBlackjack(round.dealerHand)) {
-    round.log.push('NATUREL ON THE BOARD. THE ROUND IS OVER RIGHT NOW.');
+    round.log.push('NATURAL ON THE BOARD. THE ROUND IS OVER RIGHT NOW.');
     finishRound(round);
   }
   return round;
@@ -133,6 +133,7 @@ export function canSplitHand(round, hand) {
 export function canDoubleHand(round, hand) {
   if (!round || round.settled) return false;
   if (!hand || hand.status !== 'open' || hand.cards.length !== 2) return false;
+  if (hand.fromSplit && !GAME.doubleAfterSplit) return false;
   return true;
 }
 
@@ -146,19 +147,14 @@ export function legalActions(round) {
   return actions;
 }
 
-export function setHolds() {
-  return null;
-}
-
-export function toggleHold() {
-  return null;
-}
+const HAND_ORDINAL = ['FIRST', 'SECOND', 'THIRD', 'FOURTH'];
 
 function nextOpenHand(round) {
   for (let i = round.activeHand + 1; i < round.hands.length; i++) {
     if (round.hands[i].status === 'open') {
       round.activeHand = i;
-      round.log.push(`NOW YOUR SECOND HAND. ${sumHand(round.hands[i].cards).total}.`);
+      const ord = HAND_ORDINAL[i] ?? `HAND ${i + 1}`;
+      round.log.push(`NOW YOUR ${ord} HAND. ${sumHand(round.hands[i].cards).total}.`);
       return true;
     }
   }

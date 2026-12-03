@@ -194,7 +194,7 @@ ${header('guides')}
 <p class="kicker">The answer</p>
 <p class="answer">${esc(s.answer)}</p>
 </div>
-<div class="play-row"><a class="cta" href="${s.cta[1]}">${esc(s.cta[0])} \u2192</a><span class="note">The coach grades your call and explains it. Free, no signup.</span></div>
+<div class="play-row"><a class="cta" href="${esc(s.cta[1])}">${esc(s.cta[0])} \u2192</a><span class="note">The coach grades your call and explains it. Free, no signup.</span></div>
 <h2>Why</h2>
 ${s.why.map(p => `<p>${esc(p)}</p>`).join('\n')}${depth(s)}
 <p class="note">The trainer grades every decision against basic strategy, 9/6 Jacks or Better, or the standard baccarat tableau \u2014 the same answer you just read.</p>

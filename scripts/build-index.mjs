@@ -72,7 +72,7 @@ function clip(text, max) {
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const space = cut.lastIndexOf(' ');
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[,;:]$/, '')}\u2026`;
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, '')}\u2026`;
 }
 
 // Per-guide snippet, capped independently (Infinity = keep the first sentence).
@@ -106,7 +106,7 @@ const intro = '## One-question guides\n\nEach page answers in the first sentence
 // Only shorten the wordiest answers, longest first, until the file fits. The
 // short, high-value answers keep their exact wording.
 const caps = new Map();
-const sizes = () => head.length + intro.length + llmsList(caps).length + tail.length;
+const sizes = () => Buffer.byteLength(head + intro + llmsList(caps) + '\n\n' + tail, 'utf8');
 const firstSentence = s => s.answer.split(/(?<=\.) /)[0];
 const longestFirst = [...scenarios].sort((a, b) => firstSentence(b).length - firstSentence(a).length);
 for (const s of longestFirst) {
@@ -118,8 +118,9 @@ for (const s of longestFirst) {
   }
 }
 const list = llmsList(caps);
+const updatedDate = today();
 llms = head + intro + list + '\n\n' + tail;
-llms = llms.replace(/Last updated: \d{4}-\d{2}-\d{2}\./, `Last updated: ${UPDATED}.`);
+llms = llms.replace(/Last updated: \d{4}-\d{2}-\d{2}\./, `Last updated: ${updatedDate}.`);
 writeFileSync(llmsPath, llms);
 
 // llms-full.txt: same set, with the drill URL next to each answer.
@@ -132,6 +133,7 @@ if (full.includes('## One-question guides')) {
 } else {
   full = full.replace('## Contact', fullSection + '## Contact');
 }
+full = full.replace(/Last updated: \d{4}-\d{2}-\d{2}\.?/, `Last updated: ${updatedDate}.`);
 writeFileSync(fullPath, full);
 
 writeFileSync(path.join(root, 'public', 'sitemap.xml'), sitemap());

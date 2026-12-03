@@ -154,7 +154,7 @@ export const scenarios = [
     related: [['baccarat-banker-player-tie-edge', 'Banker, Player or Tie: which is cheapest?'], ['blackjack-88-vs-10-split', '8-8 against a 10: split or hit?']],
     faq: [
       ['Does Player ever stand on 5 in baccarat?', 'No. Player stands only on 6 and 7. Every total from 0 to 5 draws.'],
-      ['Is the Player bet better than Banker?', 'No. Banker has the lower house edge, about 1.06% against 1.24% for Player, before commission.'],
+      ['Is the Player bet better than Banker?', 'No. Banker has the lower house edge, about 1.06% after the 5% commission against 1.24% for Player.'],
     ],
   },
   {
@@ -234,7 +234,7 @@ export const scenarios = [
     related: [['blackjack-88-vs-10-split', '8-8 against a 10: split or hit?'], ['video-poker-pair-of-jacks-or-four-to-a-flush', 'Jacks or Better: pair or flush draw?']],
     faq: [
       ['Do you hit soft 18 against a 9?', 'Yes. Basic strategy hits soft 18 against 9, 10 and ace, and stands against 2, 7 and 8.'],
-      ['Can you bust by hitting soft 18?', 'No. The ace drops to one, so the hand stays soft and cannot bust on the next card.'],
+      ['Can you bust by hitting soft 18?', 'No. If you draw a ten-value card, the ace drops to one and the hand becomes a hard total (such as hard 18) instead of busting.'],
     ],
   },
   {
@@ -374,7 +374,7 @@ export const scenarios = [
       'Against a weak dealer card, soft 18 is an opportunity: the ace means you cannot bust, so the extra bet costs little.',
       'Against a 9 or better the hand is not strong enough to stand, so the same total turns into a hit.',
     ],
-    cta: ['Play this exact hand', '/web/?drill=bj-soft18-v10&ref=guide'],
+    cta: ['Practice five blackjack hands', '/web/?practice=blackjack&ref=guide'],
     related: [['blackjack-soft-18-vs-9', 'Soft 18 against a 9: hit or stand?'], ['blackjack-12-vs-2-hit', '12 against a 2: hit or stand?'], ['blackjack-soft-16-hands', 'Soft 16 (A-5): hit, double or stand?']],
     faq: [
       ['Why is soft 18 different from hard 18?', 'The ace can drop to one, so hitting cannot bust you. That makes drawing and doubling far safer than with a hard total.'],
@@ -441,10 +441,10 @@ export const scenarios = [
   {
     slug: 'video-poker-96-pay-table',
     title: 'What does 9/6 mean in Jacks or Better?',
-    description: '9/6 means nine coins for a full house and six for a flush at a five-coin bet. That is the pay table to look for. Practice free.',
-    answer: 'Nine for a full house and six for a flush, per five coins wagered. It is the best common Jacks or Better table.',
+    description: '9/6 means nine coins for a full house and six for a flush per coin wagered (45 and 30 on a five-coin bet). That is the pay table to look for. Practice free.',
+    answer: 'Nine for a full house and six for a flush, per single coin wagered (45 and 30 on a five-coin bet). It is the best common Jacks or Better table.',
     why: [
-      'The full-house and flush payouts set the game’s return. Dropping to 8/5 costs about 0.5% and turns a near-break-even game into a worse one.',
+      'The full-house and flush payouts set the game’s return. Dropping from 9/6 to 8/5 costs about 2.2% (from 99.54% down to 97.30%), turning a near-break-even game into a much pricier one.',
       'At 9/6 the long-run return is about 99.5% with perfect play. No other Jacks or Better variant available to casual players is kinder.',
     ],
     cta: ['Practice five video poker hands', '/web/?practice=videopoker&ref=guide'],
@@ -492,7 +492,7 @@ export const scenarios = [
     description: 'About 19.6% with one card to come: 9 outs from 46 unseen cards. The one-card number, and a free Hold’em drill.',
     answer: 'About 19.6% — roughly one time in five.',
     why: [
-      'On the turn you have seen six cards: your two, the board’s four, and the turn. That leaves 46 unseen, nine of which make your flush.',
+      'On the turn you have seen six cards: your two hole cards and the four cards on the board (flop plus turn). That leaves 46 unseen, nine of which make your flush.',
       'The 35% figure belongs to the flop, when two cards are still to come. Use 19.6% when the bet is only for the river.',
     ],
     cta: ['Practice five Hold’em hands', '/web/?practice=holdem&ref=guide'],
@@ -626,7 +626,7 @@ export const scenarios = [
     cta: ['Play today’s drill', '/web/?daily=1&ref=guide'],
     related: [['free-blackjack-trainer', 'Free blackjack trainer'], ['free-video-poker-trainer', 'Free video poker trainer']],
     faq: [
-      ['Is the daily drill different every day?', 'Yes. Each Chicago calendar day has its own set.'],
+      ['Is the daily drill different every day?', 'Yes. Each calendar day has its own set, resetting at your local midnight.'],
       ['Do I need an account for the streak?', 'No. The streak is stored in your browser with the rest of your progress.'],
     ],
   },
@@ -774,7 +774,7 @@ export const scenarios = [
     related: [['blackjack-16-vs-10-hit', '16 against a 10: hit or stand?'], ['blackjack-13-vs-2-stand', '13 against a 2: hit or stand?'], ['blackjack-basic-strategy-trainer', 'Practice basic strategy free'], ['blackjack-17-vs-10-stand', '17 against a 10: hit or stand?']],
     faq: [
       ['Should you hit on 15 in blackjack?', 'Against a 10, a 9 and a 7 through ace, yes. Against a 2 through 6, stand: the dealer is likely to bust and your 15 already beats a bust.'],
-      ['Is 15 vs 10 a surrender hand?', 'Not in most rule sets. Surrender is usually offered only against 9, 10 and ace on the first two cards, and 15 vs 10 is one of the hands where surrendering is correct when it is available. This trainer uses rules with no surrender.'],
+      ['Is 15 vs 10 a surrender hand?', 'Yes, when late surrender is offered on the first two cards, 15 against a 10 is a surrender hand. This trainer uses rules with no surrender, so the answer here is hit.'],
       ['Why is hitting 15 better than standing if I bust more than half the time?', 'Because standing wins only on a dealer bust, which happens about 21% of the time. Hitting wins that 21% plus the hands where you improve to 17 to 21 and the dealer does not beat you.'],
     ],
   },
@@ -804,7 +804,7 @@ export const scenarios = [
     description: 'Stand on 13 against a 2, even though 12 against a 2 is a hit. One card flips the answer; the coach puts the gap at about 1.4 cents per dollar.',
     answer: 'Stand. Thirteen against a 2 is a stand, while 12 against a 2 is a hit.',
     why: [
-      'Both hands win only when the dealer busts, and a dealer 2 busts about 35% of the time. What separates them is what you can draw without busting. A 12 busts on ten-value cards only, five ranks out of thirteen. A 13 busts on a 9 as well as every ten-value card, six ranks.',
+      'Both hands win only when the dealer busts, and a dealer 2 busts about 35% of the time. What separates them is what you can draw without busting. A 12 busts on ten-value cards only, four ranks out of thirteen (10, J, Q, K). A 13 busts on a 9 as well as every ten-value card, five ranks.',
       'That single extra bust rank is enough to flip the decision. The coach rates standing on 13 against a 2 at about \u22120.29 and hitting at about \u22120.31, so standing is better by roughly 1.4 cents per dollar \u2014 one of the smallest edges in basic strategy.',
       'Against a 3 the same stand is better still, because a 3 busts slightly more often. Against a 7 or higher the answer reverses and you hit, because the dealer is far more likely to make a pat hand than to bust.',
     ],
@@ -832,7 +832,7 @@ export const scenarios = [
     faq: [
       ['Should you ever hit 17 in blackjack?', 'Not a hard 17. Soft 17 is a different hand and is always a hit or a double, never a stand. Hard 17 stands against every dealer card.'],
       ['Why do people hit 17 against a 10?', 'Because standing feels like giving up. Over a long run it is not: you keep the 21% of hands where the dealer busts, and hitting busts you before the dealer acts about 73% of the time.'],
-      ['Is 17 vs 10 a surrender hand?', 'Yes, in rule sets that offer late surrender on the first two cards, 17 against a 10 is a surrender. This trainer uses rules with no surrender, so the answer here is stand.'],
+      ['Is 17 vs 10 a surrender hand?', 'No. Standing on hard 17 against a 10 loses about 42 cents per dollar, while surrendering gives up 50 cents. Even where late surrender is offered, basic strategy stands on hard 17 against a 10.'],
     ],
   },
   {
@@ -870,7 +870,7 @@ export const scenarios = [
     faq: [
       ['Should you double 11 against an ace?', 'No. Hit. The gap is only about 2 cents per dollar, but the double is the wrong side of it because an ace upcard busts less often than any other card.'],
       ['Why is 11 vs 10 a double but 11 vs ace a hit?', 'Because the dealer\u2019s bust rate falls from about 21% to about 12%. You are betting on the dealer failing, and an ace rarely fails.'],
-      ['Does the answer change if the dealer hits soft 17?', 'Not for 11 against an ace. It stays a hit in the common rule sets, including the stands-on-all-17s rules this trainer uses.'],
+      ['Does the answer change if the dealer hits soft 17?', 'Yes. If the dealer hits soft 17, 11 against an ace flips to a double. Under the stands-on-all-17s rules this trainer uses, it stays a hit.'],
     ],
   },
   {

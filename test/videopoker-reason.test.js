@@ -37,3 +37,19 @@ test('pair and trip reasons are unchanged', () => {
   assert.equal(reasonFor(cards('8h 8d'), jab), 'The pair is below jacks, so it pays nothing. It is still the best hold.');
   assert.equal(reasonFor(cards('9h 9d 9c'), jab), 'Three of a kind. Keep the trips and draw two.');
 });
+
+test('full house, DDB quad-kicker drop, straight draws, and Deuces Wild reasons are accurate', () => {
+  const ddb = variantById('double-double-bonus');
+  const dw = variantById('deuces-wild');
+
+  assert.equal(reasonFor(cards('Ks Kh Kd 5s 5h'), jab), 'Full house already pays, so keep all five cards.');
+  assert.equal(reasonFor(cards('As Ah Ad Ac 9s'), jab), 'Four of a kind already pays, so keep all five cards.');
+  assert.equal(reasonFor(cards('As Ah Ad Ac'), ddb), 'Four of a kind already pays; drop the fifth card to chase a better kicker.');
+  assert.equal(reasonFor(cards('9s 8h 7d 6c'), jab), 'Four cards to an outside straight draw, with eight outs.');
+  assert.equal(reasonFor(cards('As Kh Qd Jc'), jab), 'Four cards to an inside straight draw, with four outs.');
+  assert.equal(reasonFor(cards('As 2h 3d 4c'), jab), 'Four cards to an inside straight draw, with four outs.');
+  assert.equal(reasonFor(cards('2s 2h'), dw), 'Hold both wild deuces and draw three.');
+  assert.equal(reasonFor(cards('2s 2h 2d 2c'), dw), 'Four deuces already pays big. Hold all four deuces.');
+  assert.equal(reasonFor(cards('2s 2h 7d 7c 7s'), dw), 'Five of a kind already pays, so keep all five cards.');
+  assert.equal(reasonFor([], jab), 'No strong draw or paying pair here; redraw all five cards.');
+});

@@ -56,11 +56,19 @@ function b64urlDecode(str) {
 // The cached CryptoKey. Imported lazily so the module stays synchronous to load
 // (it ships to the browser and is imported by state.js).
 let publicKeyPromise;
-function getPublicKey() {
+function getPublicKey(publicKeyJwk = null) {
+  if (publicKeyJwk) {
+    return crypto.subtle.importKey(
+      'jwk', publicKeyJwk, { name: 'Ed25519' }, false, ['verify'],
+    );
+  }
   if (!publicKeyPromise) {
     publicKeyPromise = crypto.subtle.importKey(
       'jwk', PRO_PUBLIC_KEY_JWK, { name: 'Ed25519' }, false, ['verify'],
-    );
+    ).catch((err) => {
+      publicKeyPromise = null;
+      throw err;
+    });
   }
   return publicKeyPromise;
 }
@@ -104,12 +112,12 @@ function parsePayload(bytes) {
 // Verifies a code's Ed25519 signature against the embedded public key and
 // checks expiry. Resolves to the parsed { tier, exp, id } on success, or null
 // on any failure (malformed, tampered, wrong key, or an expired monthly code).
-export async function verifyProCode(code, now = unixNow()) {
+export async function verifyProCode(code, now = unixNow(), { publicKeyJwk = null } = {}) {
   const parts = splitProCode(code);
   if (!parts) return null;
   let ok = false;
   try {
-    const key = await getPublicKey();
+    const key = await getPublicKey(publicKeyJwk);
     ok = await crypto.subtle.verify(
       { name: 'Ed25519' }, key, parts.sigBytes, toUtf8(parts.payloadB64),
     );
@@ -125,11 +133,19 @@ export async function verifyProCode(code, now = unixNow()) {
 
 // The "Restore Pro" entry point. On a valid, unexpired code, returns the
 // profile with `pro` set to { tier, exp }; on any invalid/expired code, returns
-// null and leaves the caller's profile untouched.
-export async function restorePro(profile, code, now = unixNow()) {
+// null and leaves the caller's profile untouched. Never downgrades an existing
+// lifetime entitlement or shortens an active monthly expiry.
+export async function restorePro(profile, code, now = unixNow(), opts = {}) {
   if (!profile || typeof profile !== 'object') return null;
-  const payload = await verifyProCode(code, now);
+  const payload = await verifyProCode(code, now, opts);
   if (!payload) return null;
+  const existing = sanitizePro(profile.pro);
+  if (existing && existing.tier === 'lifetime' && payload.tier !== 'lifetime') {
+    return { ...profile, pro: existing };
+  }
+  if (existing && existing.tier === 'monthly' && payload.tier === 'monthly' && existing.exp >= payload.exp) {
+    return { ...profile, pro: existing };
+  }
   return { ...profile, pro: { tier: payload.tier, exp: payload.exp } };
 }
 

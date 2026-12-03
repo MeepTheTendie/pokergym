@@ -73,3 +73,9 @@ test('typing, modifiers and native button activation are left alone', () => {
   assert.equal(shouldIgnoreKey({ key: 'Enter', targetTag: 'BODY' }), false);
   assert.deepEqual(CARD_KEYS, { videopoker: 5, holdem: 7 });
 });
+
+test('prototype property keys never match game key maps', () => {
+  assert.equal(keyAction('toString', hand('blackjack')), null);
+  assert.equal(keyAction('constructor', hand('blackjack')), null);
+  assert.equal(keyAction('h', hand('toString')), null);
+});

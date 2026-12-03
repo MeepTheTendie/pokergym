@@ -1,14 +1,14 @@
 {
-  "name": "PokerGym",
-  "short_name": "PokerGym",
+  "name": "Play Poker Gym",
+  "short_name": "Poker Gym",
   "description": "Learn casino card games from the ground up.",
   "id": "/web/",
   "start_url": "./index.html",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#14121c",
-  "theme_color": "#14121c",
+  "background_color": "#F6F4EE",
+  "theme_color": "#0F3D2E",
   "shortcuts": [
     {
       "name": "Five-hand blackjack practice",

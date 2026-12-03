@@ -259,6 +259,7 @@ export function countDraws(poolLength, need) {
 }
 
 const STRATEGY_CACHE = new Map();
+const STRATEGY_CACHE_LIMIT = 10000;
 
 function orderedKey(hand) {
   // Cached hold patterns refer to positions in the original hand.
@@ -274,14 +275,17 @@ export function holdPatterns(size = 5) {
   return out;
 }
 
-export function bestHold(hand, { deck = makeDeck(), cache = STRATEGY_CACHE, variant = DEFAULT_VARIANT } = {}) {
+export function bestHold(hand, { deck = null, cache = null, variant = DEFAULT_VARIANT } = {}) {
   const v = typeof variant === 'string' ? variantById(variant) : variant;
-  const key = `${v.id}|${orderedKey(hand)}`;
-  if (cache.has(key)) return cache.get(key);
+  const useCustomDeck = deck !== null;
+  const activeDeck = useCustomDeck ? deck : makeDeck();
+  const activeCache = cache ?? (useCustomDeck ? null : STRATEGY_CACHE);
+  const key = activeCache ? `${v.id}|${orderedKey(hand)}` : null;
+  if (activeCache && activeCache.has(key)) return activeCache.get(key);
 
   const packedHand = hand.map(pack);
   const inHand = new Set(packedHand);
-  const pool = deck.map(pack).filter((value) => !inHand.has(value));
+  const pool = activeDeck.map(pack).filter((value) => !inHand.has(value));
   const poolLength = pool.length;
 
   // The enumeration pays the active variant, so pin it for the whole search and
@@ -317,7 +321,10 @@ export function bestHold(hand, { deck = makeDeck(), cache = STRATEGY_CACHE, vari
     optimal: optimal.map((o) => o.holds),
     options,
   };
-  cache.set(key, result);
+  if (activeCache) {
+    if (activeCache === STRATEGY_CACHE && activeCache.size >= STRATEGY_CACHE_LIMIT) activeCache.clear();
+    activeCache.set(key, result);
+  }
   return result;
 }
 

@@ -14,30 +14,30 @@
           {
             "r": 11,
             "s": 0,
-            "card": "J0"
+            "card": "Js"
           },
           {
             "r": 11,
             "s": 1,
-            "card": "J1"
+            "card": "Jh"
           },
           {
             "r": 7,
             "s": 2,
-            "card": "72"
+            "card": "7d"
           },
           {
             "r": 4,
             "s": 3,
-            "card": "43"
+            "card": "4c"
           },
           {
             "r": 2,
             "s": 0,
-            "card": "20"
+            "card": "2s"
           }
         ],
-        "handDisplay": "J0 J1 72 43 20",
+        "handDisplay": "Js Jh 7d 4c 2s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -54,10 +54,10 @@
           1
         ],
         "heldCards": [
-          "J0",
-          "J1"
+          "Js",
+          "Jh"
         ],
-        "label": "Hold J0, J1"
+        "label": "Hold Js, Jh"
       },
       "engine": {
         "ev": 1.53654,
@@ -72,8 +72,8 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J1"
+              "Js",
+              "Jh"
             ],
             "ev": 1.53654
           },
@@ -86,9 +86,9 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "72"
+              "Js",
+              "Jh",
+              "7d"
             ],
             "ev": 1.416281
           },
@@ -101,9 +101,9 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "43"
+              "Js",
+              "Jh",
+              "4c"
             ],
             "ev": 1.416281
           },
@@ -116,9 +116,9 @@
               true
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "20"
+              "Js",
+              "Jh",
+              "2s"
             ],
             "ev": 1.416281
           },
@@ -131,16 +131,16 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "72",
-              "43"
+              "Js",
+              "Jh",
+              "7d",
+              "4c"
             ],
             "ev": 1.212766
           }
         ]
       },
-      "explanation": "Keeping the pair gives the best expected return (1.537 credits).",
+      "explanation": "Jacks or better pays, so build on the pair. Holding Js, Jh returns 1.537 credits per coin.",
       "free": true
     },
     {
@@ -151,30 +151,30 @@
           {
             "r": 14,
             "s": 0,
-            "card": "A0"
+            "card": "As"
           },
           {
             "r": 14,
             "s": 1,
-            "card": "A1"
+            "card": "Ah"
           },
           {
             "r": 9,
             "s": 2,
-            "card": "92"
+            "card": "9d"
           },
           {
             "r": 5,
             "s": 3,
-            "card": "53"
+            "card": "5c"
           },
           {
             "r": 3,
             "s": 0,
-            "card": "30"
+            "card": "3s"
           }
         ],
-        "handDisplay": "A0 A1 92 53 30",
+        "handDisplay": "As Ah 9d 5c 3s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -191,10 +191,10 @@
           1
         ],
         "heldCards": [
-          "A0",
-          "A1"
+          "As",
+          "Ah"
         ],
-        "label": "Hold A0, A1"
+        "label": "Hold As, Ah"
       },
       "engine": {
         "ev": 1.53654,
@@ -209,8 +209,8 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "A1"
+              "As",
+              "Ah"
             ],
             "ev": 1.53654
           },
@@ -223,9 +223,9 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "A1",
-              "92"
+              "As",
+              "Ah",
+              "9d"
             ],
             "ev": 1.416281
           },
@@ -238,9 +238,9 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "A1",
-              "53"
+              "As",
+              "Ah",
+              "5c"
             ],
             "ev": 1.416281
           },
@@ -253,9 +253,9 @@
               true
             ],
             "heldCards": [
-              "A0",
-              "A1",
-              "30"
+              "As",
+              "Ah",
+              "3s"
             ],
             "ev": 1.416281
           },
@@ -268,16 +268,16 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "A1",
-              "92",
-              "53"
+              "As",
+              "Ah",
+              "9d",
+              "5c"
             ],
             "ev": 1.212766
           }
         ]
       },
-      "explanation": "Keeping the pair gives the best expected return (1.537 credits).",
+      "explanation": "Jacks or better pays, so build on the pair. Holding As, Ah returns 1.537 credits per coin.",
       "free": true
     },
     {
@@ -288,30 +288,30 @@
           {
             "r": 8,
             "s": 0,
-            "card": "80"
+            "card": "8s"
           },
           {
             "r": 8,
             "s": 1,
-            "card": "81"
+            "card": "8h"
           },
           {
             "r": 8,
             "s": 2,
-            "card": "82"
+            "card": "8d"
           },
           {
             "r": 13,
             "s": 3,
-            "card": "K3"
+            "card": "Kc"
           },
           {
             "r": 4,
             "s": 0,
-            "card": "40"
+            "card": "4s"
           }
         ],
-        "handDisplay": "80 81 82 K3 40",
+        "handDisplay": "8s 8h 8d Kc 4s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -329,11 +329,11 @@
           2
         ],
         "heldCards": [
-          "80",
-          "81",
-          "82"
+          "8s",
+          "8h",
+          "8d"
         ],
-        "label": "Hold 80, 81, 82"
+        "label": "Hold 8s, 8h, 8d"
       },
       "engine": {
         "ev": 4.302498,
@@ -348,9 +348,9 @@
               false
             ],
             "heldCards": [
-              "80",
-              "81",
-              "82"
+              "8s",
+              "8h",
+              "8d"
             ],
             "ev": 4.302498
           },
@@ -363,10 +363,10 @@
               false
             ],
             "heldCards": [
-              "80",
-              "81",
-              "82",
-              "K3"
+              "8s",
+              "8h",
+              "8d",
+              "Kc"
             ],
             "ev": 3.851064
           },
@@ -379,10 +379,10 @@
               true
             ],
             "heldCards": [
-              "80",
-              "81",
-              "82",
-              "40"
+              "8s",
+              "8h",
+              "8d",
+              "4s"
             ],
             "ev": 3.851064
           },
@@ -395,11 +395,11 @@
               true
             ],
             "heldCards": [
-              "80",
-              "81",
-              "82",
-              "K3",
-              "40"
+              "8s",
+              "8h",
+              "8d",
+              "Kc",
+              "4s"
             ],
             "ev": 3
           },
@@ -412,14 +412,14 @@
               false
             ],
             "heldCards": [
-              "80",
-              "81"
+              "8s",
+              "8h"
             ],
             "ev": 0.581869
           }
         ]
       },
-      "explanation": "Keeping the three of a kind gives the best expected return (4.302 credits).",
+      "explanation": "Three of a kind. Keep the trips and draw two. Holding 8s, 8h, 8d returns 4.302 credits per coin.",
       "free": true
     },
     {
@@ -430,30 +430,30 @@
           {
             "r": 10,
             "s": 0,
-            "card": "100"
+            "card": "10s"
           },
           {
             "r": 11,
             "s": 0,
-            "card": "J0"
+            "card": "Js"
           },
           {
             "r": 12,
             "s": 0,
-            "card": "Q0"
+            "card": "Qs"
           },
           {
             "r": 13,
             "s": 0,
-            "card": "K0"
+            "card": "Ks"
           },
           {
             "r": 9,
             "s": 1,
-            "card": "91"
+            "card": "9h"
           }
         ],
-        "handDisplay": "100 J0 Q0 K0 91",
+        "handDisplay": "10s Js Qs Ks 9h",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -472,12 +472,12 @@
           3
         ],
         "heldCards": [
-          "100",
-          "J0",
-          "Q0",
-          "K0"
+          "10s",
+          "Js",
+          "Qs",
+          "Ks"
         ],
-        "label": "Hold 100, J0, Q0, K0"
+        "label": "Hold 10s, Js, Qs, Ks"
       },
       "engine": {
         "ev": 7.893617,
@@ -492,10 +492,10 @@
               false
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "Q0",
-              "K0"
+              "10s",
+              "Js",
+              "Qs",
+              "Ks"
             ],
             "ev": 7.893617
           },
@@ -508,11 +508,11 @@
               true
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "Q0",
-              "K0",
-              "91"
+              "10s",
+              "Js",
+              "Qs",
+              "Ks",
+              "9h"
             ],
             "ev": 4
           },
@@ -525,10 +525,10 @@
               true
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "Q0",
-              "91"
+              "10s",
+              "Js",
+              "Qs",
+              "9h"
             ],
             "ev": 0.723404
           },
@@ -541,9 +541,9 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "Q0",
-              "K0"
+              "Js",
+              "Qs",
+              "Ks"
             ],
             "ev": 0.674376
           },
@@ -556,15 +556,15 @@
               false
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "Q0"
+              "10s",
+              "Js",
+              "Qs"
             ],
             "ev": 0.653099
           }
         ]
       },
-      "explanation": "Four to a flush is stronger here than breaking it up; hold the four suited cards and draw one."
+      "explanation": "4 cards to a royal flush. Holding 10s, Js, Qs, Ks returns 7.894 credits per coin."
     },
     {
       "id": "vp96-05",
@@ -574,30 +574,30 @@
           {
             "r": 10,
             "s": 0,
-            "card": "100"
+            "card": "10s"
           },
           {
             "r": 11,
             "s": 0,
-            "card": "J0"
+            "card": "Js"
           },
           {
             "r": 12,
             "s": 0,
-            "card": "Q0"
+            "card": "Qs"
           },
           {
             "r": 13,
             "s": 0,
-            "card": "K0"
+            "card": "Ks"
           },
           {
             "r": 2,
             "s": 1,
-            "card": "21"
+            "card": "2h"
           }
         ],
-        "handDisplay": "100 J0 Q0 K0 21",
+        "handDisplay": "10s Js Qs Ks 2h",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -616,12 +616,12 @@
           3
         ],
         "heldCards": [
-          "100",
-          "J0",
-          "Q0",
-          "K0"
+          "10s",
+          "Js",
+          "Qs",
+          "Ks"
         ],
-        "label": "Hold 100, J0, Q0, K0"
+        "label": "Hold 10s, Js, Qs, Ks"
       },
       "engine": {
         "ev": 7.978723,
@@ -636,10 +636,10 @@
               false
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "Q0",
-              "K0"
+              "10s",
+              "Js",
+              "Qs",
+              "Ks"
             ],
             "ev": 7.978723
           },
@@ -652,9 +652,9 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "Q0",
-              "K0"
+              "Js",
+              "Qs",
+              "Ks"
             ],
             "ev": 0.685476
           },
@@ -667,9 +667,9 @@
               false
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "Q0"
+              "10s",
+              "Js",
+              "Qs"
             ],
             "ev": 0.679001
           },
@@ -682,9 +682,9 @@
               false
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "K0"
+              "10s",
+              "Js",
+              "Ks"
             ],
             "ev": 0.582794
           },
@@ -697,48 +697,48 @@
               false
             ],
             "heldCards": [
-              "100",
-              "Q0",
-              "K0"
+              "10s",
+              "Qs",
+              "Ks"
             ],
             "ev": 0.582794
           }
         ]
       },
-      "explanation": "Four to a flush is stronger here than breaking it up; hold the four suited cards and draw one."
+      "explanation": "4 cards to a royal flush. Holding 10s, Js, Qs, Ks returns 7.979 credits per coin."
     },
     {
       "id": "vp96-06",
-      "leak": "vp-open-straight-draw",
+      "leak": "vp-4-to-straight-flush",
       "setup": {
         "hand": [
           {
             "r": 9,
             "s": 0,
-            "card": "90"
+            "card": "9s"
           },
           {
             "r": 10,
             "s": 0,
-            "card": "100"
+            "card": "10s"
           },
           {
             "r": 11,
             "s": 0,
-            "card": "J0"
+            "card": "Js"
           },
           {
             "r": 12,
             "s": 0,
-            "card": "Q0"
+            "card": "Qs"
           },
           {
             "r": 4,
             "s": 1,
-            "card": "41"
+            "card": "4h"
           }
         ],
-        "handDisplay": "90 100 J0 Q0 41",
+        "handDisplay": "9s 10s Js Qs 4h",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -757,12 +757,12 @@
           3
         ],
         "heldCards": [
-          "90",
-          "100",
-          "J0",
-          "Q0"
+          "9s",
+          "10s",
+          "Js",
+          "Qs"
         ],
-        "label": "Hold 90, 100, J0, Q0"
+        "label": "Hold 9s, 10s, Js, Qs"
       },
       "engine": {
         "ev": 3.659574,
@@ -777,10 +777,10 @@
               false
             ],
             "heldCards": [
-              "90",
-              "100",
-              "J0",
-              "Q0"
+              "9s",
+              "10s",
+              "Js",
+              "Qs"
             ],
             "ev": 3.659574
           },
@@ -793,9 +793,9 @@
               false
             ],
             "heldCards": [
-              "100",
-              "J0",
-              "Q0"
+              "10s",
+              "Js",
+              "Qs"
             ],
             "ev": 0.86679
           },
@@ -808,9 +808,9 @@
               false
             ],
             "heldCards": [
-              "90",
-              "J0",
-              "Q0"
+              "9s",
+              "Js",
+              "Qs"
             ],
             "ev": 0.585569
           },
@@ -823,9 +823,9 @@
               false
             ],
             "heldCards": [
-              "90",
-              "100",
-              "J0"
+              "9s",
+              "10s",
+              "Js"
             ],
             "ev": 0.579093
           },
@@ -838,14 +838,14 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "Q0"
+              "Js",
+              "Qs"
             ],
             "ev": 0.523158
           }
         ]
       },
-      "explanation": "Four to a flush is stronger here than breaking it up; hold the four suited cards and draw one."
+      "explanation": "4 cards to a straight flush. Holding 9s, 10s, Js, Qs returns 3.660 credits per coin."
     },
     {
       "id": "vp96-07",
@@ -855,30 +855,30 @@
           {
             "r": 5,
             "s": 0,
-            "card": "50"
+            "card": "5s"
           },
           {
             "r": 6,
             "s": 0,
-            "card": "60"
+            "card": "6s"
           },
           {
             "r": 7,
             "s": 0,
-            "card": "70"
+            "card": "7s"
           },
           {
             "r": 8,
             "s": 0,
-            "card": "80"
+            "card": "8s"
           },
           {
             "r": 13,
             "s": 1,
-            "card": "K1"
+            "card": "Kh"
           }
         ],
-        "handDisplay": "50 60 70 80 K1",
+        "handDisplay": "5s 6s 7s 8s Kh",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -897,12 +897,12 @@
           3
         ],
         "heldCards": [
-          "50",
-          "60",
-          "70",
-          "80"
+          "5s",
+          "6s",
+          "7s",
+          "8s"
         ],
-        "label": "Hold 50, 60, 70, 80"
+        "label": "Hold 5s, 6s, 7s, 8s"
       },
       "engine": {
         "ev": 3.531915,
@@ -917,10 +917,10 @@
               false
             ],
             "heldCards": [
-              "50",
-              "60",
-              "70",
-              "80"
+              "5s",
+              "6s",
+              "7s",
+              "8s"
             ],
             "ev": 3.531915
           },
@@ -933,9 +933,9 @@
               false
             ],
             "heldCards": [
-              "50",
-              "60",
-              "70"
+              "5s",
+              "6s",
+              "7s"
             ],
             "ev": 0.479186
           },
@@ -948,9 +948,9 @@
               false
             ],
             "heldCards": [
-              "60",
-              "70",
-              "80"
+              "6s",
+              "7s",
+              "8s"
             ],
             "ev": 0.479186
           },
@@ -963,7 +963,7 @@
               true
             ],
             "heldCards": [
-              "K1"
+              "Kh"
             ],
             "ev": 0.474869
           },
@@ -976,15 +976,15 @@
               false
             ],
             "heldCards": [
-              "50",
-              "60",
-              "80"
+              "5s",
+              "6s",
+              "8s"
             ],
             "ev": 0.382979
           }
         ]
       },
-      "explanation": "Four to a flush is stronger here than breaking it up; hold the four suited cards and draw one."
+      "explanation": "4 cards to a straight flush. Holding 5s, 6s, 7s, 8s returns 3.532 credits per coin."
     },
     {
       "id": "vp96-08",
@@ -994,30 +994,30 @@
           {
             "r": 2,
             "s": 0,
-            "card": "20"
+            "card": "2s"
           },
           {
             "r": 5,
             "s": 0,
-            "card": "50"
+            "card": "5s"
           },
           {
             "r": 9,
             "s": 0,
-            "card": "90"
+            "card": "9s"
           },
           {
             "r": 11,
             "s": 0,
-            "card": "J0"
+            "card": "Js"
           },
           {
             "r": 3,
             "s": 1,
-            "card": "31"
+            "card": "3h"
           }
         ],
-        "handDisplay": "20 50 90 J0 31",
+        "handDisplay": "2s 5s 9s Js 3h",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -1036,12 +1036,12 @@
           3
         ],
         "heldCards": [
-          "20",
-          "50",
-          "90",
-          "J0"
+          "2s",
+          "5s",
+          "9s",
+          "Js"
         ],
-        "label": "Hold 20, 50, 90, J0"
+        "label": "Hold 2s, 5s, 9s, Js"
       },
       "engine": {
         "ev": 1.212766,
@@ -1056,10 +1056,10 @@
               false
             ],
             "heldCards": [
-              "20",
-              "50",
-              "90",
-              "J0"
+              "2s",
+              "5s",
+              "9s",
+              "Js"
             ],
             "ev": 1.212766
           },
@@ -1072,7 +1072,7 @@
               false
             ],
             "heldCards": [
-              "J0"
+              "Js"
             ],
             "ev": 0.469408
           },
@@ -1085,8 +1085,8 @@
               false
             ],
             "heldCards": [
-              "90",
-              "J0"
+              "9s",
+              "Js"
             ],
             "ev": 0.420845
           },
@@ -1099,9 +1099,9 @@
               false
             ],
             "heldCards": [
-              "20",
-              "50",
-              "J0"
+              "2s",
+              "5s",
+              "Js"
             ],
             "ev": 0.396855
           },
@@ -1114,15 +1114,15 @@
               false
             ],
             "heldCards": [
-              "20",
-              "90",
-              "J0"
+              "2s",
+              "9s",
+              "Js"
             ],
             "ev": 0.396855
           }
         ]
       },
-      "explanation": "Four to a flush is stronger here than breaking it up; hold the four suited cards and draw one."
+      "explanation": "4 cards to a flush. Holding 2s, 5s, 9s, Js returns 1.213 credits per coin."
     },
     {
       "id": "vp96-09",
@@ -1132,30 +1132,30 @@
           {
             "r": 2,
             "s": 0,
-            "card": "20"
+            "card": "2s"
           },
           {
             "r": 5,
             "s": 0,
-            "card": "50"
+            "card": "5s"
           },
           {
             "r": 9,
             "s": 0,
-            "card": "90"
+            "card": "9s"
           },
           {
             "r": 7,
             "s": 0,
-            "card": "70"
+            "card": "7s"
           },
           {
             "r": 3,
             "s": 1,
-            "card": "31"
+            "card": "3h"
           }
         ],
-        "handDisplay": "20 50 90 70 31",
+        "handDisplay": "2s 5s 9s 7s 3h",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -1174,12 +1174,12 @@
           3
         ],
         "heldCards": [
-          "20",
-          "50",
-          "90",
-          "70"
+          "2s",
+          "5s",
+          "9s",
+          "7s"
         ],
-        "label": "Hold 20, 50, 90, 70"
+        "label": "Hold 2s, 5s, 9s, 7s"
       },
       "engine": {
         "ev": 1.148936,
@@ -1194,10 +1194,10 @@
               false
             ],
             "heldCards": [
-              "20",
-              "50",
-              "90",
-              "70"
+              "2s",
+              "5s",
+              "9s",
+              "7s"
             ],
             "ev": 1.148936
           },
@@ -1210,9 +1210,9 @@
               false
             ],
             "heldCards": [
-              "50",
-              "90",
-              "70"
+              "5s",
+              "9s",
+              "7s"
             ],
             "ev": 0.393154
           },
@@ -1236,7 +1236,7 @@
               false
             ],
             "heldCards": [
-              "90"
+              "9s"
             ],
             "ev": 0.316015
           },
@@ -1249,13 +1249,13 @@
               true
             ],
             "heldCards": [
-              "31"
+              "3h"
             ],
             "ev": 0.315017
           }
         ]
       },
-      "explanation": "Four to a flush is stronger here than breaking it up; hold the four suited cards and draw one."
+      "explanation": "4 cards to a flush. Holding 2s, 5s, 9s, 7s returns 1.149 credits per coin."
     },
     {
       "id": "vp96-10",
@@ -1265,30 +1265,30 @@
           {
             "r": 10,
             "s": 0,
-            "card": "100"
+            "card": "10s"
           },
           {
             "r": 11,
             "s": 1,
-            "card": "J1"
+            "card": "Jh"
           },
           {
             "r": 12,
             "s": 2,
-            "card": "Q2"
+            "card": "Qd"
           },
           {
             "r": 13,
             "s": 3,
-            "card": "K3"
+            "card": "Kc"
           },
           {
             "r": 6,
             "s": 0,
-            "card": "60"
+            "card": "6s"
           }
         ],
-        "handDisplay": "100 J1 Q2 K3 60",
+        "handDisplay": "10s Jh Qd Kc 6s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -1307,12 +1307,12 @@
           3
         ],
         "heldCards": [
-          "100",
-          "J1",
-          "Q2",
-          "K3"
+          "10s",
+          "Jh",
+          "Qd",
+          "Kc"
         ],
-        "label": "Hold 100, J1, Q2, K3"
+        "label": "Hold 10s, Jh, Qd, Kc"
       },
       "engine": {
         "ev": 0.87234,
@@ -1327,10 +1327,10 @@
               false
             ],
             "heldCards": [
-              "100",
-              "J1",
-              "Q2",
-              "K3"
+              "10s",
+              "Jh",
+              "Qd",
+              "Kc"
             ],
             "ev": 0.87234
           },
@@ -1343,9 +1343,9 @@
               false
             ],
             "heldCards": [
-              "J1",
-              "Q2",
-              "K3"
+              "Jh",
+              "Qd",
+              "Kc"
             ],
             "ev": 0.485661
           },
@@ -1358,8 +1358,8 @@
               false
             ],
             "heldCards": [
-              "J1",
-              "Q2"
+              "Jh",
+              "Qd"
             ],
             "ev": 0.485415
           },
@@ -1372,8 +1372,8 @@
               false
             ],
             "heldCards": [
-              "J1",
-              "K3"
+              "Jh",
+              "Kc"
             ],
             "ev": 0.473574
           },
@@ -1386,14 +1386,14 @@
               false
             ],
             "heldCards": [
-              "Q2",
-              "K3"
+              "Qd",
+              "Kc"
             ],
             "ev": 0.473574
           }
         ]
       },
-      "explanation": "The four-card draw has higher expected value than keeping a weaker made piece or drawing more cards."
+      "explanation": "Four cards to an outside straight draw, with eight outs. Holding 10s, Jh, Qd, Kc returns 0.872 credits per coin."
     },
     {
       "id": "vp96-11",
@@ -1403,30 +1403,30 @@
           {
             "r": 14,
             "s": 0,
-            "card": "A0"
+            "card": "As"
           },
           {
             "r": 13,
             "s": 1,
-            "card": "K1"
+            "card": "Kh"
           },
           {
             "r": 12,
             "s": 2,
-            "card": "Q2"
+            "card": "Qd"
           },
           {
             "r": 11,
             "s": 3,
-            "card": "J3"
+            "card": "Jc"
           },
           {
             "r": 2,
             "s": 0,
-            "card": "20"
+            "card": "2s"
           }
         ],
-        "handDisplay": "A0 K1 Q2 J3 20",
+        "handDisplay": "As Kh Qd Jc 2s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -1445,12 +1445,12 @@
           3
         ],
         "heldCards": [
-          "A0",
-          "K1",
-          "Q2",
-          "J3"
+          "As",
+          "Kh",
+          "Qd",
+          "Jc"
         ],
-        "label": "Hold A0, K1, Q2, J3"
+        "label": "Hold As, Kh, Qd, Jc"
       },
       "engine": {
         "ev": 0.595745,
@@ -1465,10 +1465,10 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "K1",
-              "Q2",
-              "J3"
+              "As",
+              "Kh",
+              "Qd",
+              "Jc"
             ],
             "ev": 0.595745
           },
@@ -1481,9 +1481,9 @@
               false
             ],
             "heldCards": [
-              "K1",
-              "Q2",
-              "J3"
+              "Kh",
+              "Qd",
+              "Jc"
             ],
             "ev": 0.497687
           },
@@ -1496,8 +1496,8 @@
               false
             ],
             "heldCards": [
-              "Q2",
-              "J3"
+              "Qd",
+              "Jc"
             ],
             "ev": 0.485661
           },
@@ -1510,8 +1510,8 @@
               false
             ],
             "heldCards": [
-              "K1",
-              "Q2"
+              "Kh",
+              "Qd"
             ],
             "ev": 0.469874
           },
@@ -1524,14 +1524,14 @@
               false
             ],
             "heldCards": [
-              "K1",
-              "J3"
+              "Kh",
+              "Jc"
             ],
             "ev": 0.469874
           }
         ]
       },
-      "explanation": "The four-card draw has higher expected value than keeping a weaker made piece or drawing more cards."
+      "explanation": "Four cards to an inside straight draw, with four outs. Holding As, Kh, Qd, Jc returns 0.596 credits per coin."
     },
     {
       "id": "vp96-12",
@@ -1541,30 +1541,30 @@
           {
             "r": 9,
             "s": 0,
-            "card": "90"
+            "card": "9s"
           },
           {
             "r": 9,
             "s": 1,
-            "card": "91"
+            "card": "9h"
           },
           {
             "r": 5,
             "s": 2,
-            "card": "52"
+            "card": "5d"
           },
           {
             "r": 5,
             "s": 3,
-            "card": "53"
+            "card": "5c"
           },
           {
             "r": 14,
             "s": 0,
-            "card": "A0"
+            "card": "As"
           }
         ],
-        "handDisplay": "90 91 52 53 A0",
+        "handDisplay": "9s 9h 5d 5c As",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -1583,12 +1583,12 @@
           3
         ],
         "heldCards": [
-          "90",
-          "91",
-          "52",
-          "53"
+          "9s",
+          "9h",
+          "5d",
+          "5c"
         ],
-        "label": "Hold 90, 91, 52, 53"
+        "label": "Hold 9s, 9h, 5d, 5c"
       },
       "engine": {
         "ev": 2.595745,
@@ -1603,10 +1603,10 @@
               false
             ],
             "heldCards": [
-              "90",
-              "91",
-              "52",
-              "53"
+              "9s",
+              "9h",
+              "5d",
+              "5c"
             ],
             "ev": 2.595745
           },
@@ -1619,11 +1619,11 @@
               true
             ],
             "heldCards": [
-              "90",
-              "91",
-              "52",
-              "53",
-              "A0"
+              "9s",
+              "9h",
+              "5d",
+              "5c",
+              "As"
             ],
             "ev": 2
           },
@@ -1636,8 +1636,8 @@
               false
             ],
             "heldCards": [
-              "90",
-              "91"
+              "9s",
+              "9h"
             ],
             "ev": 0.830096
           },
@@ -1650,8 +1650,8 @@
               false
             ],
             "heldCards": [
-              "52",
-              "53"
+              "5d",
+              "5c"
             ],
             "ev": 0.830096
           },
@@ -1664,15 +1664,15 @@
               true
             ],
             "heldCards": [
-              "90",
-              "91",
-              "A0"
+              "9s",
+              "9h",
+              "As"
             ],
             "ev": 0.677151
           }
         ]
       },
-      "explanation": "The four-card draw has higher expected value than keeping a weaker made piece or drawing more cards."
+      "explanation": "Two pair. Keep both pairs for four shots at a full house. Holding 9s, 9h, 5d, 5c returns 2.596 credits per coin."
     },
     {
       "id": "vp96-13",
@@ -1682,30 +1682,30 @@
           {
             "r": 11,
             "s": 0,
-            "card": "J0"
+            "card": "Js"
           },
           {
             "r": 11,
             "s": 1,
-            "card": "J1"
+            "card": "Jh"
           },
           {
             "r": 11,
             "s": 2,
-            "card": "J2"
+            "card": "Jd"
           },
           {
             "r": 11,
             "s": 3,
-            "card": "J3"
+            "card": "Jc"
           },
           {
             "r": 4,
             "s": 0,
-            "card": "40"
+            "card": "4s"
           }
         ],
-        "handDisplay": "J0 J1 J2 J3 40",
+        "handDisplay": "Js Jh Jd Jc 4s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -1724,12 +1724,12 @@
           3
         ],
         "heldCards": [
-          "J0",
-          "J1",
-          "J2",
-          "J3"
+          "Js",
+          "Jh",
+          "Jd",
+          "Jc"
         ],
-        "label": "Hold J0, J1, J2, J3"
+        "label": "Hold Js, Jh, Jd, Jc"
       },
       "engine": {
         "ev": 25,
@@ -1744,10 +1744,10 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "J2",
-              "J3"
+              "Js",
+              "Jh",
+              "Jd",
+              "Jc"
             ],
             "ev": 25
           },
@@ -1760,11 +1760,11 @@
               true
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "J2",
-              "J3",
-              "40"
+              "Js",
+              "Jh",
+              "Jd",
+              "Jc",
+              "4s"
             ],
             "ev": 25
           },
@@ -1777,9 +1777,9 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "J2"
+              "Js",
+              "Jh",
+              "Jd"
             ],
             "ev": 3.382979
           },
@@ -1792,9 +1792,9 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J1",
-              "J3"
+              "Js",
+              "Jh",
+              "Jc"
             ],
             "ev": 3.382979
           },
@@ -1807,48 +1807,48 @@
               false
             ],
             "heldCards": [
-              "J0",
-              "J2",
-              "J3"
+              "Js",
+              "Jd",
+              "Jc"
             ],
             "ev": 3.382979
           }
         ]
       },
-      "explanation": "Keeping the four of a kind gives the best expected return (25.000 credits)."
+      "explanation": "Four of a kind already pays; drop the fifth card to chase a better kicker. Holding Js, Jh, Jd, Jc returns 25.000 credits per coin."
     },
     {
       "id": "vp96-14",
-      "leak": "vp-high-pair",
+      "leak": "vp-low-pair",
       "setup": {
         "hand": [
           {
             "r": 10,
             "s": 0,
-            "card": "100"
+            "card": "10s"
           },
           {
             "r": 10,
             "s": 1,
-            "card": "101"
+            "card": "10h"
           },
           {
             "r": 7,
             "s": 2,
-            "card": "72"
+            "card": "7d"
           },
           {
             "r": 3,
             "s": 3,
-            "card": "33"
+            "card": "3c"
           },
           {
             "r": 2,
             "s": 0,
-            "card": "20"
+            "card": "2s"
           }
         ],
-        "handDisplay": "100 101 72 33 20",
+        "handDisplay": "10s 10h 7d 3c 2s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -1865,10 +1865,10 @@
           1
         ],
         "heldCards": [
-          "100",
-          "101"
+          "10s",
+          "10h"
         ],
-        "label": "Hold 100, 101"
+        "label": "Hold 10s, 10h"
       },
       "engine": {
         "ev": 0.823682,
@@ -1883,8 +1883,8 @@
               false
             ],
             "heldCards": [
-              "100",
-              "101"
+              "10s",
+              "10h"
             ],
             "ev": 0.823682
           },
@@ -1897,9 +1897,9 @@
               false
             ],
             "heldCards": [
-              "100",
-              "101",
-              "72"
+              "10s",
+              "10h",
+              "7d"
             ],
             "ev": 0.675301
           },
@@ -1912,9 +1912,9 @@
               false
             ],
             "heldCards": [
-              "100",
-              "101",
-              "33"
+              "10s",
+              "10h",
+              "3c"
             ],
             "ev": 0.675301
           },
@@ -1927,9 +1927,9 @@
               true
             ],
             "heldCards": [
-              "100",
-              "101",
-              "20"
+              "10s",
+              "10h",
+              "2s"
             ],
             "ev": 0.675301
           },
@@ -1942,16 +1942,16 @@
               false
             ],
             "heldCards": [
-              "100",
-              "101",
-              "72",
-              "33"
+              "10s",
+              "10h",
+              "7d",
+              "3c"
             ],
             "ev": 0.382979
           }
         ]
       },
-      "explanation": "Keeping the pair gives the best expected return (0.824 credits)."
+      "explanation": "The pair is below jacks, so it pays nothing. It is still the best hold. Holding 10s, 10h returns 0.824 credits per coin."
     },
     {
       "id": "vp96-15",
@@ -1961,30 +1961,30 @@
           {
             "r": 9,
             "s": 0,
-            "card": "90"
+            "card": "9s"
           },
           {
             "r": 9,
             "s": 1,
-            "card": "91"
+            "card": "9h"
           },
           {
             "r": 14,
             "s": 2,
-            "card": "A2"
+            "card": "Ad"
           },
           {
             "r": 13,
             "s": 3,
-            "card": "K3"
+            "card": "Kc"
           },
           {
             "r": 4,
             "s": 0,
-            "card": "40"
+            "card": "4s"
           }
         ],
-        "handDisplay": "90 91 A2 K3 40",
+        "handDisplay": "9s 9h Ad Kc 4s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -2001,10 +2001,10 @@
           1
         ],
         "heldCards": [
-          "90",
-          "91"
+          "9s",
+          "9h"
         ],
-        "label": "Hold 90, 91"
+        "label": "Hold 9s, 9h"
       },
       "engine": {
         "ev": 0.823682,
@@ -2019,8 +2019,8 @@
               false
             ],
             "heldCards": [
-              "90",
-              "91"
+              "9s",
+              "9h"
             ],
             "ev": 0.823682
           },
@@ -2033,9 +2033,9 @@
               false
             ],
             "heldCards": [
-              "90",
-              "91",
-              "A2"
+              "9s",
+              "9h",
+              "Ad"
             ],
             "ev": 0.675301
           },
@@ -2048,9 +2048,9 @@
               false
             ],
             "heldCards": [
-              "90",
-              "91",
-              "K3"
+              "9s",
+              "9h",
+              "Kc"
             ],
             "ev": 0.675301
           },
@@ -2063,9 +2063,9 @@
               true
             ],
             "heldCards": [
-              "90",
-              "91",
-              "40"
+              "9s",
+              "9h",
+              "4s"
             ],
             "ev": 0.675301
           },
@@ -2078,14 +2078,14 @@
               false
             ],
             "heldCards": [
-              "A2",
-              "K3"
+              "Ad",
+              "Kc"
             ],
             "ev": 0.479001
           }
         ]
       },
-      "explanation": "Keeping the pair gives the best expected return (0.824 credits)."
+      "explanation": "The pair is below jacks, so it pays nothing. It is still the best hold. Holding 9s, 9h returns 0.824 credits per coin."
     },
     {
       "id": "vp96-16",
@@ -2095,30 +2095,30 @@
           {
             "r": 14,
             "s": 0,
-            "card": "A0"
+            "card": "As"
           },
           {
             "r": 13,
             "s": 0,
-            "card": "K0"
+            "card": "Ks"
           },
           {
             "r": 12,
             "s": 0,
-            "card": "Q0"
+            "card": "Qs"
           },
           {
             "r": 5,
             "s": 1,
-            "card": "51"
+            "card": "5h"
           },
           {
             "r": 2,
             "s": 2,
-            "card": "22"
+            "card": "2d"
           }
         ],
-        "handDisplay": "A0 K0 Q0 51 22",
+        "handDisplay": "As Ks Qs 5h 2d",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -2136,11 +2136,11 @@
           2
         ],
         "heldCards": [
-          "A0",
-          "K0",
-          "Q0"
+          "As",
+          "Ks",
+          "Qs"
         ],
-        "label": "Hold A0, K0, Q0"
+        "label": "Hold As, Ks, Qs"
       },
       "engine": {
         "ev": 0.927845,
@@ -2155,9 +2155,9 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "K0",
-              "Q0"
+              "As",
+              "Ks",
+              "Qs"
             ],
             "ev": 0.927845
           },
@@ -2170,8 +2170,8 @@
               false
             ],
             "heldCards": [
-              "K0",
-              "Q0"
+              "Ks",
+              "Qs"
             ],
             "ev": 0.530311
           },
@@ -2184,8 +2184,8 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "K0"
+              "As",
+              "Ks"
             ],
             "ev": 0.512057
           },
@@ -2198,8 +2198,8 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "Q0"
+              "As",
+              "Qs"
             ],
             "ev": 0.512057
           },
@@ -2212,13 +2212,13 @@
               false
             ],
             "heldCards": [
-              "Q0"
+              "Qs"
             ],
             "ev": 0.442553
           }
         ]
       },
-      "explanation": "Three suited high cards offer strong royal/flush/straight potential; hold them over weaker alternatives."
+      "explanation": "3 cards to a royal flush. Holding As, Ks, Qs returns 0.928 credits per coin."
     },
     {
       "id": "vp96-17",
@@ -2228,30 +2228,30 @@
           {
             "r": 14,
             "s": 0,
-            "card": "A0"
+            "card": "As"
           },
           {
             "r": 11,
             "s": 1,
-            "card": "J1"
+            "card": "Jh"
           },
           {
             "r": 8,
             "s": 2,
-            "card": "82"
+            "card": "8d"
           },
           {
             "r": 4,
             "s": 3,
-            "card": "43"
+            "card": "4c"
           },
           {
             "r": 2,
             "s": 0,
-            "card": "20"
+            "card": "2s"
           }
         ],
-        "handDisplay": "A0 J1 82 43 20",
+        "handDisplay": "As Jh 8d 4c 2s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -2268,10 +2268,10 @@
           1
         ],
         "heldCards": [
-          "A0",
-          "J1"
+          "As",
+          "Jh"
         ],
-        "label": "Hold A0, J1"
+        "label": "Hold As, Jh"
       },
       "engine": {
         "ev": 0.478261,
@@ -2286,8 +2286,8 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "J1"
+              "As",
+              "Jh"
             ],
             "ev": 0.478261
           },
@@ -2300,7 +2300,7 @@
               false
             ],
             "heldCards": [
-              "J1"
+              "Jh"
             ],
             "ev": 0.470905
           },
@@ -2313,7 +2313,7 @@
               false
             ],
             "heldCards": [
-              "A0"
+              "As"
             ],
             "ev": 0.453559
           },
@@ -2326,8 +2326,8 @@
               true
             ],
             "heldCards": [
-              "A0",
-              "20"
+              "As",
+              "2s"
             ],
             "ev": 0.4037
           },
@@ -2340,14 +2340,14 @@
               false
             ],
             "heldCards": [
-              "J1",
-              "82"
+              "Jh",
+              "8d"
             ],
             "ev": 0.359914
           }
         ]
       },
-      "explanation": "Holding A0, J1 maximizes expected value at 0.478 credits for this 9/6 hand."
+      "explanation": "This is the best chance of a paying hand from these cards. Holding As, Jh returns 0.478 credits per coin."
     },
     {
       "id": "vp96-18",
@@ -2357,30 +2357,30 @@
           {
             "r": 7,
             "s": 0,
-            "card": "70"
+            "card": "7s"
           },
           {
             "r": 8,
             "s": 1,
-            "card": "81"
+            "card": "8h"
           },
           {
             "r": 9,
             "s": 2,
-            "card": "92"
+            "card": "9d"
           },
           {
             "r": 10,
             "s": 3,
-            "card": "103"
+            "card": "10c"
           },
           {
             "r": 3,
             "s": 0,
-            "card": "30"
+            "card": "3s"
           }
         ],
-        "handDisplay": "70 81 92 103 30",
+        "handDisplay": "7s 8h 9d 10c 3s",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -2399,12 +2399,12 @@
           3
         ],
         "heldCards": [
-          "70",
-          "81",
-          "92",
-          "103"
+          "7s",
+          "8h",
+          "9d",
+          "10c"
         ],
-        "label": "Hold 70, 81, 92, 103"
+        "label": "Hold 7s, 8h, 9d, 10c"
       },
       "engine": {
         "ev": 0.680851,
@@ -2419,10 +2419,10 @@
               false
             ],
             "heldCards": [
-              "70",
-              "81",
-              "92",
-              "103"
+              "7s",
+              "8h",
+              "9d",
+              "10c"
             ],
             "ev": 0.680851
           },
@@ -2446,7 +2446,7 @@
               false
             ],
             "heldCards": [
-              "103"
+              "10c"
             ],
             "ev": 0.325019
           },
@@ -2459,7 +2459,7 @@
               false
             ],
             "heldCards": [
-              "81"
+              "8h"
             ],
             "ev": 0.321386
           },
@@ -2472,13 +2472,13 @@
               false
             ],
             "heldCards": [
-              "92"
+              "9d"
             ],
             "ev": 0.321386
           }
         ]
       },
-      "explanation": "The four-card draw has higher expected value than keeping a weaker made piece or drawing more cards."
+      "explanation": "Four cards to an outside straight draw, with eight outs. Holding 7s, 8h, 9d, 10c returns 0.681 credits per coin."
     },
     {
       "id": "vp96-19",
@@ -2488,30 +2488,30 @@
           {
             "r": 6,
             "s": 0,
-            "card": "60"
+            "card": "6s"
           },
           {
             "r": 7,
             "s": 0,
-            "card": "70"
+            "card": "7s"
           },
           {
             "r": 8,
             "s": 0,
-            "card": "80"
+            "card": "8s"
           },
           {
             "r": 10,
             "s": 1,
-            "card": "101"
+            "card": "10h"
           },
           {
             "r": 11,
             "s": 2,
-            "card": "J2"
+            "card": "Jd"
           }
         ],
-        "handDisplay": "60 70 80 101 J2",
+        "handDisplay": "6s 7s 8s 10h Jd",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -2529,11 +2529,11 @@
           2
         ],
         "heldCards": [
-          "60",
-          "70",
-          "80"
+          "6s",
+          "7s",
+          "8s"
         ],
-        "label": "Hold 60, 70, 80"
+        "label": "Hold 6s, 7s, 8s"
       },
       "engine": {
         "ev": 0.617946,
@@ -2548,9 +2548,9 @@
               false
             ],
             "heldCards": [
-              "60",
-              "70",
-              "80"
+              "6s",
+              "7s",
+              "8s"
             ],
             "ev": 0.617946
           },
@@ -2563,7 +2563,7 @@
               true
             ],
             "heldCards": [
-              "J2"
+              "Jd"
             ],
             "ev": 0.478098
           },
@@ -2576,10 +2576,10 @@
               true
             ],
             "heldCards": [
-              "70",
-              "80",
-              "101",
-              "J2"
+              "7s",
+              "8s",
+              "10h",
+              "Jd"
             ],
             "ev": 0.404255
           },
@@ -2592,8 +2592,8 @@
               true
             ],
             "heldCards": [
-              "101",
-              "J2"
+              "10h",
+              "Jd"
             ],
             "ev": 0.387296
           },
@@ -2606,14 +2606,14 @@
               true
             ],
             "heldCards": [
-              "80",
-              "J2"
+              "8s",
+              "Jd"
             ],
             "ev": 0.35572
           }
         ]
       },
-      "explanation": "Three suited high cards offer strong royal/flush/straight potential; hold them over weaker alternatives."
+      "explanation": "3 cards to a straight flush. Holding 6s, 7s, 8s returns 0.618 credits per coin."
     },
     {
       "id": "vp96-20",
@@ -2623,30 +2623,30 @@
           {
             "r": 14,
             "s": 0,
-            "card": "A0"
+            "card": "As"
           },
           {
             "r": 13,
             "s": 0,
-            "card": "K0"
+            "card": "Ks"
           },
           {
             "r": 4,
             "s": 1,
-            "card": "41"
+            "card": "4h"
           },
           {
             "r": 7,
             "s": 2,
-            "card": "72"
+            "card": "7d"
           },
           {
             "r": 9,
             "s": 3,
-            "card": "93"
+            "card": "9c"
           }
         ],
-        "handDisplay": "A0 K0 41 72 93",
+        "handDisplay": "As Ks 4h 7d 9c",
         "variant": "jacks-or-better",
         "payTable": "9/6 (full house 9, flush 6)"
       },
@@ -2663,10 +2663,10 @@
           1
         ],
         "heldCards": [
-          "A0",
-          "K0"
+          "As",
+          "Ks"
         ],
-        "label": "Hold A0, K0"
+        "label": "Hold As, Ks"
       },
       "engine": {
         "ev": 0.554117,
@@ -2681,8 +2681,8 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "K0"
+              "As",
+              "Ks"
             ],
             "ev": 0.554117
           },
@@ -2695,7 +2695,7 @@
               false
             ],
             "heldCards": [
-              "A0"
+              "As"
             ],
             "ev": 0.453514
           },
@@ -2708,7 +2708,7 @@
               false
             ],
             "heldCards": [
-              "K0"
+              "Ks"
             ],
             "ev": 0.453514
           },
@@ -2721,8 +2721,8 @@
               false
             ],
             "heldCards": [
-              "A0",
-              "41"
+              "As",
+              "4h"
             ],
             "ev": 0.344126
           },
@@ -2735,14 +2735,14 @@
               true
             ],
             "heldCards": [
-              "K0",
-              "93"
+              "Ks",
+              "9c"
             ],
             "ev": 0.344126
           }
         ]
       },
-      "explanation": "Holding A0, K0 maximizes expected value at 0.554 credits for this 9/6 hand."
+      "explanation": "This is the best chance of a paying hand from these cards. Holding As, Ks returns 0.554 credits per coin."
     }
   ]
 }
