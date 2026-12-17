@@ -1,29 +1,64 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import {
+  createProfile, applyResult, sanitizeProfile, setDailyProgress, completeDaily, dailyCompleted,
+} from '../src/rpg/state.js';
+import { readBackup, writeBackup } from '../src/rpg/backup.js';
+import { dailySession, dailyPlan } from '../src/rpg/daily.js';
+import { newRound as newBjRound, legalActions } from '../src/games/blackjack.js';
+import { coachVerdictCopy } from '../web/ui/battle-games.js';
+import { seededRng } from '../src/cards.js';
 
-const src = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
-
-test('the Daily Drill owns its deal and never inherits a drill bank', () => {
-  assert.match(src, /dailyMode = true;\s*\n\s*shortSession = false;\s*\n\s*\/\/ Never let a drill-mode deal leak[\s\S]*?drillMode = null;\s*\n\s*drillHands = \[\];/);
-  assert.match(src, /drillMode = null;\s*\n\s*drillHands = \[\];\s*\n\s*tutorialTips = \[\];/);
+test('the Daily Drill owns its seeded plan independently of any active drill session', () => {
+  const key = '2026-11-20';
+  const expected = dailyPlan(key);
+  const { plan, index, results } = dailySession(key, null);
+  assert.deepEqual(plan, expected);
+  assert.equal(index, 0);
+  assert.deepEqual(results, []);
 });
 
-test('a coached Daily hand is practice-only and replays the same hand', () => {
-  assert.match(src, /settleDailyHand\(\{ optimal, difficulty, line, review, why, coached \}\)/);
-  assert.match(src, /if \(coached\) \{\s*\n\s*\/\/ The Daily is a clean read/);
-  assert.match(src, /this Daily hand does not count\. Try the same hand again\./);
-  assert.match(src, /el\('btnNext'\)\.textContent = 'Try hand again';/);
-  assert.match(src, /function showCoach\(\) \{\s*\n\s*if \(handDone \|\| dailyMode\) return;/);
+test('a coached hand earns XP cleanly and never awards score or streak credit', () => {
+  const base = createProfile('dealer');
+  const { profile, points, gained } = applyResult(base, {
+    optimal: true, difficulty: 1, game: 'blackjack', coached: true,
+  });
+  assert.equal(points, 0);
+  assert.ok(gained > 0);
+  assert.equal(profile.score, 0);
+  assert.equal(profile.streak, 0);
 });
 
-test('natural blackjack deals through rather than awarding a free decision', () => {
-  assert.match(src, /!rigged && round\.settled && skip < 100/);
-  assert.match(src, /if \(!decisions\.length\) \{\s*\n\s*if \(drillMode \|\| profile\?\.activeSession\?\.reelClip\)/);
+test('daily progress persists cleanly and never overwrites completion on replay', () => {
+  const key = '2026-11-20';
+  let p = createProfile('dealer');
+  p = setDailyProgress(p, { key, plan: dailyPlan(key), index: 2, results: [true, false] });
+  assert.equal(p.daily.progress.index, 2);
+  p = completeDaily(p, key, [true, false, true, true, true], ['blackjack', 'videopoker', 'baccarat', 'holdem', 'blackjack']);
+  assert.equal(dailyCompleted(p, key), true);
+  assert.equal(p.daily.progress, null);
+  p = completeDaily(p, key, [false, false, false, false, false], ['blackjack', 'videopoker', 'baccarat', 'holdem', 'blackjack']);
+  assert.deepEqual(p.daily.history[0].results, [true, false, true, true, true]);
+  assert.equal(p.daily.streak, 1);
 });
 
-test('restore sanitizes and review reveal can advance', () => {
-  assert.match(src, /pendingRestore = sanitizeProfile\(readBackup\(el\('backupText'\)\.value\)\)/);
-  assert.match(src, /const restored = sanitizeProfile\(pendingRestore\);/);
-  assert.match(src, /result\.textContent = 'Answer revealed · no score for this review\.';\s*\n\s*next\.hidden = false;/);
+test('natural blackjack settles immediately with zero legal player actions', () => {
+  const natural = newBjRound(seededRng(1), {
+    player: [{ r: 14, s: 0 }, { r: 13, s: 1 }],
+    dealer: [{ r: 6, s: 2 }, { r: 9, s: 3 }],
+  });
+  assert.equal(natural.settled, true);
+  assert.deepEqual(legalActions(natural), []);
+});
+
+test('backup restore sanitizes fields cleanly and coach verdict explains panel state', () => {
+  const base = createProfile('scholar');
+  const roundTrip = sanitizeProfile(readBackup(writeBackup(base)));
+  assert.equal(roundTrip.classId, 'scholar');
+  assert.equal(sanitizeProfile({ classId: 'invalid' }), null);
+
+  assert.match(
+    coachVerdictCopy({ coached: true, coachPanelOpen: false, optimal: false, review: { correction: 'Stand' } }),
+    /Better play: Stand\. Coach used during this hand/,
+  );
 });

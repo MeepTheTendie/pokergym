@@ -1,6 +1,6 @@
 // Automated proof of the recap push opt-in, including its two fallbacks.
 // Runs against a local build so it never touches production or real push.
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchChromium } from './lib/chromium.mjs';
+import { connectCdp, startStaticServer } from './lib/cdp.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const appFile = path.join(root, 'web/app.js');
@@ -23,10 +24,7 @@ assert.ok(vapidMatch, 'VAPID public key is readable from web/push.js');
 const expectedVapidKey = vapidMatch[1];
 
 const PORT = 8903;
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {
-  cwd: path.join(root, 'dist'), stdio: 'ignore',
-});
-await sleep(800);
+const staticServer = await startStaticServer(path.join(root, 'dist'), PORT);
 
 const BASE = `http://127.0.0.1:${PORT}/web/`;
 
@@ -36,33 +34,11 @@ async function runBrowser() {
   // Retries a bounded number of launches and reports Chromium's stderr on failure.
   const { chrome, page, close } = await launchChromium({ profileDir: profilePath, extraArgs: ['--window-size=390,844'] });
   assert.ok(page?.webSocketDebuggerUrl, 'Chromium DevTools page available');
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(resolve => { ws.onopen = resolve; });
-  let id = 0; const pending = new Map(); const downloads = [];
-  ws.onmessage = event => {
-    const message = JSON.parse(event.data);
-    if (message.method === 'Browser.downloadWillBegin') downloads.push(message.params);
-    if (!message.id || !pending.has(message.id)) return;
-    const request = pending.get(message.id);
-    pending.delete(message.id);
-    message.error ? request.reject(new Error(message.error.message)) : request.resolve(message.result);
-  };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const next = ++id; pending.set(next, { resolve, reject });
-    ws.send(JSON.stringify({ id: next, method, params }));
+  const downloads = [];
+  const cdp = await connectCdp(page.webSocketDebuggerUrl, {
+    onEvent: message => { if (message.method === 'Browser.downloadWillBegin') downloads.push(message.params); },
   });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? 'Evaluation failed');
-    return result.result.value;
-  };
-  const waitFor = async expression => {
-    for (let i = 0; i < 200; i++) {
-      if (await evaluate(expression)) return;
-      await sleep(100);
-    }
-    throw new Error(`Timed out: ${expression}`);
-  };
+  const { ws, send, evaluate, waitFor } = cdp;
   const playHands = async count => {
     for (let hand = 0; hand < count; hand++) {
       for (let guard = 0; guard < 80; guard++) {
@@ -92,11 +68,11 @@ async function runBrowser() {
       await sleep(80);
     }
   };
-  return { ws, send, evaluate, waitFor, playHands, downloads, profilePath, downloadPath, chrome, close };
+  return { cdp, ws, send, evaluate, waitFor, playHands, downloads, profilePath, downloadPath, chrome, close };
 }
 
 async function closeBrowser(browser) {
-  browser.ws?.close();
+  browser.cdp?.close();
   await browser.close?.();
   await rm(browser.profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await rm(browser.downloadPath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -225,5 +201,5 @@ async function closeBrowser(browser) {
   console.log('PASS: unsupported browsers get the Home Screen note and the calendar fallback.');
 }
 
-server.kill('SIGTERM');
+await staticServer.close();
 console.log('PASS: push browser checks cover granted, denied, and unsupported cases.');

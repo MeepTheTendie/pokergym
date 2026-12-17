@@ -1,7 +1,7 @@
 // End-to-end check of the recap's two reminder choices:
 // the browser button subscribes without downloading anything, and the calendar
 // link downloads an .ics file without subscribing.
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchChromium } from './lib/chromium.mjs';
+import { connectCdp, startStaticServer } from './lib/cdp.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const appFile = path.join(root, 'web/app.js');
@@ -20,50 +21,21 @@ if (needsBuild) execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: roo
 
 const PORT = 8902;
 const BASE = `http://127.0.0.1:${PORT}/web/`;
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {
-  cwd: path.join(root, 'dist'), stdio: 'ignore',
-});
+const staticServer = await startStaticServer(path.join(root, 'dist'), PORT);
 const profilePath = await mkdtemp(path.join(tmpdir(), 'pokergym-reminder-profile-'));
 const downloadPath = await mkdtemp(path.join(tmpdir(), 'pokergym-reminder-downloads-'));
 // Retries a bounded number of launches and reports Chromium's stderr on failure.
 const browser = await launchChromium({ profileDir: profilePath, extraArgs: ['--window-size=390,844'] });
-const chrome = browser.chrome;
 
-let ws;
+let cdp;
 try {
   let page = browser.page;
   assert.ok(page?.webSocketDebuggerUrl, 'Chromium DevTools page available');
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(resolve => { ws.onopen = resolve; });
-
-  let id = 0;
-  const pending = new Map();
   const downloads = [];
-  ws.onmessage = event => {
-    const message = JSON.parse(event.data);
-    if (message.method === 'Browser.downloadWillBegin') downloads.push(message.params);
-    if (!message.id || !pending.has(message.id)) return;
-    const request = pending.get(message.id);
-    pending.delete(message.id);
-    message.error ? request.reject(new Error(message.error.message)) : request.resolve(message.result);
-  };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const next = ++id;
-    pending.set(next, { resolve, reject });
-    ws.send(JSON.stringify({ id: next, method, params }));
+  cdp = await connectCdp(page.webSocketDebuggerUrl, {
+    onEvent: message => { if (message.method === 'Browser.downloadWillBegin') downloads.push(message.params); },
   });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? 'Evaluation failed');
-    return result.result.value;
-  };
-  const waitFor = async expression => {
-    for (let i = 0; i < 200; i++) {
-      if (await evaluate(expression)) return;
-      await sleep(100);
-    }
-    throw new Error(`Timed out: ${expression}`);
-  };
+  const { send, evaluate, waitFor } = cdp;
 
   await send('Page.enable');
   await send('Runtime.enable');
@@ -187,9 +159,9 @@ try {
 
   console.log('PASS: recap explains both reminder choices; push subscribes without a download, and the calendar link downloads an .ics without subscribing.');
 } finally {
-  ws?.close();
-  server.kill('SIGTERM');
-  chrome.kill('SIGTERM');
+  cdp?.close();
+  await staticServer.close();
+  await browser.close();
   await rm(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await rm(downloadPath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

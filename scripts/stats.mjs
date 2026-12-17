@@ -32,9 +32,10 @@ const DATASET = 'pokergym_visits';
 const POSTHOG_HOST = 'https://us.posthog.com';
 
 export function buildQuery(days = 30) {
+  const safeDays = Math.max(1, Math.min(365, Math.floor(Number(days) || 30)));
   return `SELECT toDate(timestamp) AS day, blob1 AS path, blob2 AS ref, SUM(_sample_interval) AS count
 FROM ${DATASET}
-WHERE timestamp > NOW() - INTERVAL '${Number(days)}' DAY
+WHERE timestamp > NOW() - INTERVAL '${safeDays}' DAY
 GROUP BY day, path, ref
 ORDER BY day DESC, path, count DESC
 FORMAT JSON`;
@@ -268,6 +269,7 @@ export async function hogql(key, query) {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({ query: { kind: 'HogQLQuery', query } }),
+    signal: AbortSignal.timeout(15_000),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`PostHog query returned ${res.status}: ${text.slice(0, 200)}`);

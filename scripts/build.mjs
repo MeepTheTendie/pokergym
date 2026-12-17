@@ -21,9 +21,19 @@ for (const file of files) await cp(path.join(root, 'web', file), path.join(outpu
 for (const folder of ['assets', 'fonts']) {
   await mkdir(path.join(output, 'web', folder), { recursive: true });
   for (const entry of await readdir(path.join(root, 'web', folder))) {
+    if (folder === 'fonts' && /^Sora/i.test(entry)) continue;
     if (/\.(png|woff2)$/.test(entry)) await cp(path.join(root, 'web', folder, entry), path.join(output, 'web', folder, entry));
   }
 }
+try {
+  const uiEntries = await readdir(path.join(root, 'web', 'ui'));
+  if (uiEntries.some(e => e.endsWith('.js'))) {
+    await mkdir(path.join(output, 'web', 'ui'), { recursive: true });
+    for (const entry of uiEntries) {
+      if (entry.endsWith('.js')) await cp(path.join(root, 'web', 'ui', entry), path.join(output, 'web', 'ui', entry));
+    }
+  }
+} catch {}
 for (const entry of await readdir(path.join(root, 'web'))) {
   if (/^icon-(?:192|512|maskable-512)\.png$/.test(entry)) await cp(path.join(root, 'web', entry), path.join(output, 'web', entry));
 }
@@ -76,8 +86,6 @@ await cp(path.join(root, 'public/guides'), path.join(output, 'guides'), { recurs
 // web/ allowlist above, so it never lands in dist/web/; the ASSETS filter below
 // also excludes it by name so a 1200x630 image is never precached by the worker.
 await cp(path.join(root, 'web/og.png'), path.join(output, 'og.png'));
-await cp(path.join(root, 'web/mascot.webp'), path.join(output, 'mascot.webp'));
-await cp(path.join(root, 'web/coach-shot.webp'), path.join(output, 'coach-shot.webp'));
 const NOT_PRECACHED = new Set(['/web/sw.js', '/web/og.png', '/og.png', '/web/landing.js', '/src/evaluate.mjs']);
 const assets = [];
 async function collect(folder) {

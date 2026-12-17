@@ -9,6 +9,7 @@ self.addEventListener('install', event => {
     // document navigation does not require or inherit a network redirect.
     for (const asset of ASSETS.filter(asset => asset.endsWith('.html'))) {
       const html = await cache.match(asset);
+      if (!html) continue;
       const headers = new Headers(html.headers);
       headers.delete('content-encoding');
       headers.delete('content-length');
@@ -32,6 +33,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (/^\/(?:ingest|push|api)(?:\/|$)/.test(url.pathname)) return;
   const packPath = '/guides/weekly-01';
   const packNavigation = event.request.mode === 'navigate' &&
     [packPath, `${packPath}/`, `${packPath}/index.html`].includes(url.pathname);
@@ -42,7 +44,13 @@ self.addEventListener('fetch', event => {
   if (!ASSETS.includes(asset)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    return await cache.match(asset) || fetch(event.request);
+    const cached = await cache.match(asset);
+    if (cached) return cached;
+    const response = await fetch(event.request);
+    if (response.ok && response.type === 'basic') {
+      await cache.put(asset, response.clone()).catch(() => {});
+    }
+    return response;
   })());
 });
 

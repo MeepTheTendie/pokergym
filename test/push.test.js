@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   b64urlEncode, b64urlDecode, validSubscription, validateSubscriptionKey, subscriptionId,
-  encryptPayload, vapidToken, sendPush,
+  encryptPayload, vapidToken, importVapidKey, sendPush,
 } from '../worker/push.js';
 
 const encoder = new TextEncoder();
@@ -136,4 +136,23 @@ test('subscription crypto validation rejects malformed or off-curve p256dh keys'
 
   // Standard base64 characters rejected by b64urlDecode.
   assert.throws(() => b64urlDecode('abc+def/=='));
+});
+
+test('encryptPayload enforces RFC 8188 record size and sendPush caches VAPID JWT per origin', async () => {
+  const { subscription } = await fakeSubscription();
+  await assert.rejects(() => encryptPayload(subscription, new Uint8Array(4080)), RangeError);
+
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+  const publicRaw = b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+  const signingKey = await importVapidKey(publicRaw, jwk.d);
+  const tokenCache = new Map();
+  const auths = [];
+  const opts = { publicKey: publicRaw, privateKey: jwk.d, subject: 'mailto:t@e.com', signingKey, tokenCache };
+  const fakeFetch = async (_u, init) => { auths.push(init.headers.Authorization); return new Response('', { status: 201 }); };
+  await sendPush(subscription, 'one', opts, fakeFetch);
+  await sendPush(subscription, 'two', opts, fakeFetch);
+  assert.equal(auths.length, 2);
+  assert.equal(auths[0], auths[1]);
+  assert.equal(tokenCache.size, 1);
 });

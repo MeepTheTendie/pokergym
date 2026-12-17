@@ -54,7 +54,7 @@ visible in the data rather than implied by the event name.
 | `daily_complete` | A Daily Drill run started by `start_daily` finishes five hands. Once per run. | `run_kind` (`daily`), `entry`, `correct` (0-5), `number`, `scored`, `run_id`, `hands_completed: 5`, `event_version` |
 | `time_to_first_decision` | The first player decision in a run is made. | `ms` (milliseconds from deal to decision), `game`, `mode`, `run_id`, `run_kind`, `entry`, `event_version` |
 | `recap_view` | The end-of-run recap is shown after a five-hand session **or a completed Daily Drill**. | `daily_done`, `missed`, `run_id`, `run_kind` (`session`/`daily`), `event_version` |
-| `recap_tap` | A button on the end-of-run recap is tapped. | `button`: `daily_drill`, `play_again`, `replay_daily`, `challenge`, `review_mistakes`, `install`; `run_id`, `event_version` |
+| `recap_tap` | A button on the end-of-run recap is tapped. | `button`: `daily_drill`, `play_again`, `replay_daily`, `challenge`, `review_mistakes`, `calendar_reminder`, `install`; `run_id`, `event_version` |
 | `return_prompt_shown` | The "come back tomorrow" line is shown on a **non-daily** five-hand recap (with the next unlock time when today's drill is done). | `daily_done` (whether today's drill is already complete), `run_id`, `event_version` |
 | `return_prompt_clicked` | The recap's existing "Play Daily Drill #N" button is tapped (shown only while today's drill is not done; also fires `recap_tap` `daily_drill`). | `daily_done`, `run_id`, `event_version` |
 | `share` | A result is shared. | `channel`: `native`, `copy`, `challenge`; `surface`: `recap`, `recap_daily`, `daily`, `invite` |

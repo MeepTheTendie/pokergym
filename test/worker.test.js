@@ -198,8 +198,12 @@ test('wrangler config: worker + assets binding, array run_worker_first, AE datas
   assert.equal(cfg.main, 'worker/index.js');
   assert.equal(cfg.assets.binding, 'ASSETS');
   assert.ok(Array.isArray(cfg.assets.run_worker_first));
-  assert.deepEqual(cfg.assets.run_worker_first, ['/', '/go', '/reel', '/reel/', '/web/', '/web', '/web/index.html', '/guides/*', '/ingest/*']);
-  for (const p of cfg.assets.run_worker_first.filter(p => !p.includes('*') && p !== '/go' && p !== '/reel' && p !== '/reel/')) assert.ok(pathBucket(p), `${p} is a counted path`);
+  assert.deepEqual(cfg.assets.run_worker_first, [
+    '/', '/go', '/go/', '/x', '/x/', '/reel', '/reel/',
+    '/web/', '/web', '/web/index.html', '/web/privacy', '/web/privacy.html',
+    '/about/*', '/pro/*', '/guides/*', '/ingest', '/ingest/*', '/push/*', '/api/*',
+  ]);
+  for (const p of ['/', '/web/', '/web', '/web/index.html']) assert.ok(pathBucket(p), `${p} is a counted path`);
   assert.deepEqual(cfg.analytics_engine_datasets, [{ binding: 'VISITS', dataset: 'pokergym_visits' }]);
   assert.ok(cfg.routes.some(r => r.pattern === 'playpokergym.com' && r.custom_domain));
   assert.equal(cfg.workers_dev, false);
@@ -347,14 +351,31 @@ test('stats: a one-pageview profile with a headless fingerprint is excluded', ()
   assert.doesNotMatch(clause, /countIf\(event IN \([^)]*'start_daily'[^)]*\)\) AS interactions/);
 });
 
-function kvStub() {
+function kvStub({ pageLimit = 1000, forcePartialEmpty = false } = {}) {
   const map = new Map();
   return {
     map,
     async put(key, value) { map.set(key, value); },
     async get(key) { return map.get(key) ?? null; },
     async delete(key) { map.delete(key); },
-    async list() { return { keys: [...map.keys()].map(name => ({ name })), list_complete: true }; },
+    async list({ prefix = '', limit = 1000, cursor } = {}) {
+      const all = [...map.keys()]
+        .filter(name => !prefix || name.startsWith(prefix))
+        .sort()
+        .map(name => ({ name }));
+      if (forcePartialEmpty && !cursor) {
+        return { keys: all.slice(0, Math.floor(all.length / 2)), list_complete: false, cursor: 'page2' };
+      }
+      if (forcePartialEmpty && cursor === 'page2') {
+        return { keys: all.slice(Math.floor(all.length / 2)), list_complete: true };
+      }
+      const start = cursor ? Number(cursor) : 0;
+      const effLimit = Math.min(limit, pageLimit);
+      const slice = all.slice(start, start + effLimit);
+      const next = start + effLimit;
+      const list_complete = next >= all.length;
+      return { keys: slice, list_complete, ...(list_complete ? {} : { cursor: String(next) }) };
+    },
   };
 }
 
@@ -455,4 +476,76 @@ test('the daily sender deletes a subscription the push service reports gone', as
     globalThis.fetch = original;
   }
   assert.equal(kv.map.size, 0);
+});
+
+test('www redirect uses 308 for POST and 301 for GET/HEAD', async () => {
+  const e = env(); const c = ctx();
+  const postRes = await worker.fetch(new Request('https://www.playpokergym.com/api/kofi', { method: 'POST', body: '{}' }), e, c);
+  assert.equal(postRes.status, 308);
+  assert.equal(postRes.headers.get('location'), 'https://playpokergym.com/api/kofi');
+  const getRes = await worker.fetch(nav('https://www.playpokergym.com/about/'), e, c);
+  assert.equal(getRes.status, 301);
+  assert.equal(getRes.headers.get('location'), 'https://playpokergym.com/about/');
+});
+
+test('countBucket excludes ?pg_test=1 crew checks while keeping ?pg_test=0', () => {
+  assert.equal(countBucket(nav('https://playpokergym.com/web/?ref=youtube&pg_test=1')), null);
+  assert.deepEqual(countBucket(nav('https://playpokergym.com/web/?ref=youtube&pg_test=0')), { path: '/web/', ref: 'youtube' });
+});
+
+test('push subscribe handles list_complete=false under ceiling via pagination', async () => {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const raw = Buffer.from(await crypto.subtle.exportKey('raw', pair.publicKey)).toString('base64url');
+  const keys = { p256dh: raw, auth: Buffer.alloc(16, 7).toString('base64url') };
+  const e = { ...env(), PUSH_SUBS: kvStub({ forcePartialEmpty: true }) };
+  for (let i = 0; i < 10; i++) e.PUSH_SUBS.map.set(`sub:seed-${i}`, '{}');
+
+  const res = await worker.fetch(new Request('https://playpokergym.com/push/subscribe', {
+    method: 'POST', body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/ok-paginated', keys }),
+  }), e, ctx());
+  assert.equal(res.status, 200);
+  assert.equal(e.PUSH_SUBS.map.size, 11);
+});
+
+test('scheduled aborts without deleting subscriptions on invalid VAPID secret and prunes corrupt p256dh', async () => {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const validRaw = Buffer.from(await crypto.subtle.exportKey('raw', pair.publicKey)).toString('base64url');
+  const badBytes = new Uint8Array(65);
+  badBytes[0] = 0x04;
+  const offCurveRaw = Buffer.from(badBytes).toString('base64url');
+
+  const signer = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', signer.privateKey);
+  const pub = Buffer.from(await crypto.subtle.exportKey('raw', signer.publicKey)).toString('base64url');
+
+  const kv1 = kvStub();
+  await kv1.put('sub:good', JSON.stringify({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/good',
+    keys: { p256dh: validRaw, auth: Buffer.alloc(16, 1).toString('base64url') },
+  }));
+  // Corrupt VAPID key must NOT wipe kv1.
+  await worker.scheduled({}, { PUSH_SUBS: kv1, VAPID_PRIVATE_KEY: 'not-valid', VAPID_PUBLIC_KEY: pub }, ctx());
+  assert.equal(kv1.map.size, 1, 'corrupt VAPID secret must not delete stored subscriptions');
+
+  // With valid VAPID key + multi-page KV, corrupt p256dh is pruned while 500 failure is retained.
+  const kv2 = kvStub({ pageLimit: 1 });
+  await kv2.put('sub:badkey', JSON.stringify({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/badkey',
+    keys: { p256dh: offCurveRaw, auth: Buffer.alloc(16, 1).toString('base64url') },
+  }));
+  await kv2.put('sub:keep500', JSON.stringify({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/keep500',
+    keys: { p256dh: validRaw, auth: Buffer.alloc(16, 2).toString('base64url') },
+  }));
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('', { status: 500 });
+  try {
+    const c = ctx();
+    await worker.scheduled({}, { PUSH_SUBS: kv2, VAPID_PRIVATE_KEY: jwk.d, VAPID_PUBLIC_KEY: pub }, c);
+    await Promise.all(c.waits);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(kv2.map.has('sub:badkey'), false);
+  assert.equal(kv2.map.has('sub:keep500'), true);
 });

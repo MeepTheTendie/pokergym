@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchChromium } from './lib/chromium.mjs';
+import { connectCdp } from './lib/cdp.mjs';
 
 const BASE = process.argv[2] ?? 'http://127.0.0.1:8899/web/';
 const profilePath = await mkdtemp(path.join(tmpdir(), 'pokergym-analytics-'));
@@ -15,35 +16,19 @@ const profilePath = await mkdtemp(path.join(tmpdir(), 'pokergym-analytics-'));
 // failure. The old fixed 15 s wait let a slow cold-runner start reach
 // `new WebSocket(undefined)` and fail as "Invalid URL".
 const browser = await launchChromium({ profileDir: profilePath, extraArgs: ['--window-size=390,844'] });
-const chrome = browser.chrome;
 
-let ws;
+let cdp;
 try {
-let msgId = 0; const pending = new Map();
-const send = (method, params = {}) => { const id = ++msgId; ws.send(JSON.stringify({ id, method, params })); return new Promise((res, rej) => pending.set(id, { res, rej })); };
-const evaluate = async (expression) => {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'eval error');
-  return r.result.value;
-};
 const wsUrl = browser.page.webSocketDebuggerUrl;
 assert.ok(wsUrl, 'Chromium DevTools page available');
-ws = new WebSocket(wsUrl);
-await new Promise((r) => { ws.onopen = r; });
-ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); } };
+cdp = await connectCdp(wsUrl);
+const { send, evaluate, runtimeErrors } = cdp;
 await send('Page.enable');
 await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
 // Keep synthetic production checks out of the real-player report.
 await send('Network.enable');
 await send('Network.setBlockedURLs', { urls: ['*/ingest/*'] });
-const runtimeErrors = [];
-const handleMessage = ws.onmessage;
-ws.onmessage = event => {
-  handleMessage(event);
-  const message = JSON.parse(event.data);
-  if (message.method === 'Runtime.exceptionThrown') runtimeErrors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
-};
 // Capture every trackEvent call; the loader's no-op assignment off the
 // production host is ignored. Events survive reloads via sessionStorage.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -84,7 +69,7 @@ async function startVisibleEntry() {
 const helpers = `
   window.$ = (id) => document.getElementById(id);
   window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  window.drain = async () => { let g = 0; while (!$('scr-lesson').hidden && g++ < 80) { $('lessonBox').click(); await wait(40); } };
+  window.drain = async () => {};
   // Play without the coach (a coached hand does not count toward a session):
   // stand, bet banker, draw, or pick the first five cards, whatever is offered.
   const usable = (id) => $(id) && !$(id).hidden && !$(id).disabled && $(id).offsetParent !== null;
@@ -227,7 +212,7 @@ assert.deepEqual(runtimeErrors, [], 'No browser runtime errors');
 if (failures.length) throw new Error('Analytics failures:\n' + failures.join('\n'));
 console.log('\nAnalytics flows passed.');
 } finally {
-  ws?.close();
+  cdp?.close();
   await browser.close();
   await rm(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

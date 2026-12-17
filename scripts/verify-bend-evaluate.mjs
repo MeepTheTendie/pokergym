@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bend = process.env.BEND_BIN || 'bend';
@@ -29,7 +29,7 @@ try {
   const out = path.join(work, 'evaluate.mjs');
   run(bend, [path.join(root, 'src/evaluate.bend'), '-o', out], { cwd: work });
 
-  const mod = await import(out);
+  const mod = await import(pathToFileURL(out).href);
   const bendCat = mod.default.eval5_cat;
 
   const { evaluate5 } = await import(path.join(root, 'src/evaluate.js'));

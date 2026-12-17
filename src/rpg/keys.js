@@ -7,7 +7,7 @@
 // returns: null | { buttons: [ids] } | { card: index } | { option: index } | { quiz: answer } | { advance: true }
 
 export const GAME_KEYS = Object.freeze({
-  videopoker: { d: ['btnDraw', 'btnDeal'] },
+  videopoker: { d: ['btnDraw', 'btnNext', 'btnDeal'] },
   blackjack: { h: ['btnHit'], s: ['btnStand'], d: ['btnDouble'], p: ['btnSplit'] },
   // Baccarat answers are built per question (web/app.js renderQuizButtons):
   // B/P/T pick that side when offered; 1–3 pick any option by position.
@@ -62,7 +62,9 @@ export function keyAction(key, context = {}) {
     return Array.isArray(entry) ? { buttons: [...entry] } : { ...entry };
   }
   if (screen === 'title') {
-    if (k === 'Enter' || k === ' ') return { buttons: ['btnDaily', 'btnStart'] };
+    if (k === 'Enter' || k === ' ') {
+      return { buttons: context.promoteDaily ? ['btnDaily', 'btnStart'] : ['btnStart', 'btnDaily'] };
+    }
     return null;
   }
   if (screen === 'review' || screen === 'class') {

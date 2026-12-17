@@ -5,6 +5,8 @@
 // *.posthog.com cannot silently drop the analytics.
 //
 // Region is fixed here to match the PostHog project. US -> us.i.posthog.com.
+import { isCrossSite, readBoundedBytes } from './http.js';
+
 const HOSTS = {
   us: { api: 'us.i.posthog.com', assets: 'us-assets.i.posthog.com' },
   eu: { api: 'eu.i.posthog.com', assets: 'eu-assets.i.posthog.com' },
@@ -37,84 +39,63 @@ export function upstreamRequest(requestUrl, region = POSTHOG_REGION) {
 // hung upstream from holding the worker invocation.
 const MAX_INGEST_BYTES = 2 * 1024 * 1024;
 const INGEST_METHODS = new Set(['GET', 'POST', 'OPTIONS']);
+const ASSET_METHODS = new Set(['GET', 'HEAD']);
 const STRIP_REQUEST_HEADERS = [
   'host', 'cookie', 'authorization', 'proxy-authorization',
   'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip',
+  'cf-connecting-ip', 'true-client-ip', 'cf-ipcountry', 'cf-ray', 'cf-visitor',
 ];
 const STRIP_RESPONSE_HEADERS = [
   'set-cookie', 'access-control-allow-origin', 'access-control-allow-credentials',
 ];
 
-function isCrossSiteProxyRequest(request) {
-  const secFetchSite = request.headers.get('sec-fetch-site');
-  if (secFetchSite && secFetchSite.toLowerCase() === 'cross-site') return true;
-  const origin = request.headers.get('origin');
-  if (!origin) return false;
-  try {
-    return new URL(origin).origin !== new URL(request.url).origin;
-  } catch {
-    return true;
-  }
-}
-
-async function readBoundedBody(request, limit) {
-  if (!request.body) return undefined;
-  const reader = request.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > limit) {
-        await reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    try { reader.releaseLock(); } catch {}
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.byteLength; }
-  return out;
-}
-
 export async function proxyPostHog(request, region = POSTHOG_REGION) {
-  if (isCrossSiteProxyRequest(request)) {
+  if (isCrossSite(request)) {
     return new Response('forbidden', { status: 403, headers: { 'x-content-type-options': 'nosniff' } });
   }
   const { url, isAsset } = upstreamRequest(request.url, region);
+  if (isAsset && !ASSET_METHODS.has(request.method)) {
+    return new Response('method not allowed', { status: 405, headers: { allow: 'GET, HEAD', 'x-content-type-options': 'nosniff' } });
+  }
   if (!isAsset && !INGEST_METHODS.has(request.method)) {
     return new Response('method not allowed', { status: 405, headers: { 'x-content-type-options': 'nosniff' } });
   }
   let body;
-  if (!isAsset) {
+  if (!isAsset && request.method === 'POST' && request.body) {
+    const read = await readBoundedBytes(request, MAX_INGEST_BYTES);
+    if (!read.ok) {
+      const status = read.reason === 'too_large' ? 413 : 400;
+      return new Response(status === 413 ? 'payload too large' : 'bad request', {
+        status, headers: { 'x-content-type-options': 'nosniff' },
+      });
+    }
+    body = read.bytes;
+  } else if (!isAsset) {
     const declared = Number(request.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > MAX_INGEST_BYTES) {
       return new Response('payload too large', { status: 413, headers: { 'x-content-type-options': 'nosniff' } });
     }
-    if (request.method === 'POST' && request.body) {
-      body = await readBoundedBody(request, MAX_INGEST_BYTES);
-      if (body === null) {
-        return new Response('payload too large', { status: 413, headers: { 'x-content-type-options': 'nosniff' } });
-      }
-    }
   }
   const headers = new Headers(request.headers);
   for (const name of STRIP_REQUEST_HEADERS) headers.delete(name);
+  if (isAsset || body !== undefined) {
+    headers.delete('content-length');
+    headers.delete('transfer-encoding');
+  }
+  if (isAsset) headers.delete('content-type');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const init = isAsset
-      ? { method: 'GET', headers, redirect: 'manual', signal: controller.signal }
+      ? { method: request.method, headers, redirect: 'manual', signal: controller.signal, cf: { cacheTtl: 3600, cacheEverything: true } }
       : { method: request.method, headers, body, redirect: 'manual', signal: controller.signal };
     const upstream = await fetch(url, init);
+    if (upstream.status >= 300 && upstream.status < 400) {
+      await upstream.body?.cancel().catch(() => {});
+      return new Response('bad gateway', { status: 502, headers: { 'x-content-type-options': 'nosniff' } });
+    }
     const ct = (upstream.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('text/html') || ct.includes('image/svg+xml')) {
+    if (ct.includes('text/html') || ct.includes('image/svg+xml') || ct.includes('application/xhtml+xml') || ct.includes('text/xml') || ct.includes('application/xml')) {
       await upstream.body?.cancel().catch(() => {});
       return new Response('bad gateway', { status: 502, headers: { 'x-content-type-options': 'nosniff' } });
     }

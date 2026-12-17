@@ -102,4 +102,4 @@ quote the answer and the practice link together.
 - [Feedback](mailto:meep@mail.grokbot.com?subject=Play%20Poker%20Gym%20feedback): corrections and questions.
 - [Full text for assistants](https://playpokergym.com/llms-full.txt): expanded facts, page summaries and FAQ answers.
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-17.

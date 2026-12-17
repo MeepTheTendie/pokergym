@@ -39,7 +39,7 @@ const PRO_PUBLIC_KEY_JWK = {
 const unixNow = () => Math.floor(Date.now() / 1000);
 const toUtf8 = (s) => new TextEncoder().encode(s);
 
-// Decodes RFC 4648 §5 base64url (padding tolerated). Returns a Uint8Array, or
+// Decodes unpadded RFC 4648 §5 base64url. Returns a Uint8Array, or
 // null when the input is not well-formed base64url.
 function b64urlDecode(str) {
   if (typeof str !== 'string' || !/^[A-Za-z0-9_-]+$/.test(str)) return null;

@@ -41,6 +41,7 @@ const response = await fetch('https://api.indexnow.org/indexnow', {
   method: 'POST',
   headers: { 'content-type': 'application/json; charset=utf-8' },
   body: JSON.stringify(payload),
+  signal: AbortSignal.timeout(15_000),
 });
 console.log(`IndexNow ${response.status} for ${urls.length} URLs`);
 if (!response.ok) {

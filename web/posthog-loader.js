@@ -188,6 +188,7 @@
     } else if (!session.ref && entry.ref) {
       // A tagged link opened inside the same session fills a missing source.
       session.ref = entry.ref;
+      session.at = Date.now();
       writeStore(window.sessionStorage, SESSION_KEY, session);
     }
 
@@ -303,8 +304,7 @@
           pg_player_id: PLAYER_ID,
           first_seen: FIRST_SEEN || null,
           first_ref: ATTRIBUTION.first_ref || null,
-          $set_once: setOnce,
-        });
+        }, setOnce);
         for (var q = 0; q < identifyQueue.length; q++) window.posthog.identify(PLAYER_ID, identifyQueue[q]);
         identifyQueue.length = 0;
       }

@@ -17,10 +17,9 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    // Array form: run for entry pages, published guides and the PostHog proxy.
-    // The proxy path must reach the worker; guide/unknown paths not in this
-    // list go straight to assets.
-    "run_worker_first": ["/", "/go", "/reel", "/reel/", "/web/", "/web", "/web/index.html", "/guides/*", "/ingest/*"]
+    // Array form: run for entry pages, published guides, short links, APIs and the PostHog proxy
+    // so www -> apex redirects and Worker endpoints never rely on asset-miss fallback.
+    "run_worker_first": ["/", "/go", "/go/", "/x", "/x/", "/reel", "/reel/", "/web/", "/web", "/web/index.html", "/web/privacy", "/web/privacy.html", "/about/*", "/pro/*", "/guides/*", "/ingest", "/ingest/*", "/push/*", "/api/*"]
   },
   "analytics_engine_datasets": [
     { "binding": "VISITS", "dataset": "pokergym_visits" }

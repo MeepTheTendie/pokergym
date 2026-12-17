@@ -28,6 +28,11 @@ test('every published asset in web/assets/ is referenced by published code', asy
     'styles.css']) {
     try { sources.push(await readFile(path.join(root, 'web', file), 'utf8')); } catch {}
   }
+  try {
+    for (const uiFile of await readdir(path.join(root, 'web', 'ui'))) {
+      if (uiFile.endsWith('.js')) sources.push(await readFile(path.join(root, 'web', 'ui', uiFile), 'utf8'));
+    }
+  } catch {}
 
   const unreferenced = [];
   for (const asset of publishedAssets) {

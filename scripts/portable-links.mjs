@@ -14,7 +14,7 @@ export function localLinks(html, guides = GUIDES) {
     .replace(/href="\/sitemap.xml"/g, 'href="index.html"')
     .replace(/href="\/guides\/"/g, 'href="index.html#portableGuides"')
     .replace(/href="\/guides\/weekly-01\/"/g, 'href="weekly-sample.html"')
-    .replace(/href="\/guides\/([a-z-]+)\/"/g, (_, guide) => {
+    .replace(/href="\/guides\/([a-z0-9-]+)\/"/g, (_, guide) => {
       if (!guides.includes(guide)) throw new Error(`Unbundled guide: ${guide}`);
       return `href="guide-${guide}.html"`;
     })

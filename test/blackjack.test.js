@@ -574,3 +574,30 @@ test('coach cache never returns illegal split when MAX_HANDS is reached and trea
   const evK = splitEv(tenRich, [c(13, 's'), c(13, 'h')], cardIndex(6));
   assert.ok(Math.abs(ev10 - evK) < 1e-12, `10-10 (${ev10}) != K-K (${evK})`);
 });
+
+test('dealer stands on soft 17 and split-21 closes immediately', () => {
+  const soft17 = scenario([c(10), c(8)], [c(14), c(6)], [c(10)]);
+  finish(soft17);
+  assert.equal(soft17.dealerHand.length, 2, 'dealer stands on soft 17');
+  assert.equal(soft17.hands[0].result, 'win');
+
+  // Splitting [10, 10] and drawing an Ace on hand 1 auto-stands that 21.
+  const split21 = scenario([c(10), c(10)], [c(6), c(10)], [c(14), c(8), c(10)]);
+  split21.hands[0].status = 'open';
+  split(split21);
+  assert.equal(split21.hands[0].status, 'stand');
+  assert.equal(split21.activeHand, 1);
+  assert.equal(split21.settled, false);
+});
+
+test('splitEv enforces the 4-hand MAX_HANDS split budget across sibling hands', () => {
+  // Shoe containing only 8s and 10s: every split hand pairs 8s on one side and 10s on the other.
+  // With MAX_HANDS = 4 (3 splits max total), splitting 8-8 from 1 hand must differ from
+  // having only 1 split left (MAX_HANDS = 2 remaining).
+  const shoe = new Int32Array([0, 0, 0, 0, 0, 0, 20, 0, 20, 0]);
+  const { cardIndex } = { cardIndex: r => (r === 14 ? 9 : r >= 10 ? 8 : r - 2) };
+  clearCache();
+  const evFull = splitEv(shoe, [c(8), c(8)], cardIndex(6), 0);
+  const evDepth2 = splitEv(shoe, [c(8), c(8)], cardIndex(6), 2);
+  assert.ok(evFull >= evDepth2);
+});

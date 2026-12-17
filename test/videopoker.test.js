@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeDeck, shuffle, seededRng, suitIndex, cardLabel } from '../src/cards.js';
 import { evaluate5, CATEGORY } from '../src/evaluate.js';
-import { newRound, draw, setHolds, payFor, payLabelFor, MIN_PAIR_RANK } from '../src/games/videopoker.js';
+import { newRound, draw, toggleHold, setHolds, payFor, payLabelFor, MIN_PAIR_RANK, VARIANTS } from '../src/games/videopoker.js';
 import { bestHold, categoryOf, countDraws, binomial, holdPatterns, clearCache } from '../src/coach/videopoker.js';
 
 const c = (r, s) => ({ r, s: suitIndex(s) });
@@ -152,10 +152,40 @@ test('draw keeps every held card in its original seat', () => {
 
 test('payout is zero when the final hand loses', () => {
   const round = newRound(seededRng(13));
+  round.hand = [c(2, 's'), c(4, 'h'), c(7, 'd'), c(9, 'c'), c(10, 's')];
+  round.deck = [c(3, 'h'), c(5, 'd'), c(8, 'c'), c(6, 'h'), c(9, 's')];
   setHolds(round, [false, false, false, false, false]);
   draw(round);
-  assert.ok(round.payout >= 0);
-  assert.equal(round.payout, payFor(round.result));
+  assert.equal(round.payout, 0);
+  assert.equal(payFor(round.result), 0);
+});
+
+test('toggleHold flips individual seats until drawn', () => {
+  const round = newRound(seededRng(15));
+  toggleHold(round, 0);
+  toggleHold(round, 3);
+  assert.deepEqual(round.holds, [true, false, false, true, false]);
+  toggleHold(round, 0);
+  assert.deepEqual(round.holds, [false, false, false, true, false]);
+  draw(round);
+  toggleHold(round, 1);
+  assert.deepEqual(round.holds, [false, false, false, true, false]);
+});
+
+test('inclusion-exclusion bestHold matches brute-force custom-deck bestHold across all variants', () => {
+  const fullDeck = makeDeck();
+  for (const variant of VARIANTS) {
+    for (let i = 0; i < 30; i++) {
+      const hand = shuffle(fullDeck, seededRng(900 + i)).slice(0, 5);
+      clearCache();
+      const fast = bestHold(hand, { variant });
+      const brute = bestHold(hand, { deck: fullDeck, variant });
+      assert.ok(Math.abs(fast.ev - brute.ev) < 1e-12, `${variant.id} #${i}: ${fast.ev} vs ${brute.ev}`);
+      for (let m = 0; m < 32; m++) {
+        assert.ok(Math.abs(fast.options[m].ev - brute.options[m].ev) < 1e-12, `${variant.id} #${i} opt ${m}`);
+      }
+    }
+  }
 });
 
 test('winning hand pays the table amount', () => {

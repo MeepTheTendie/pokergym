@@ -1,7 +1,7 @@
 # Play Poker Gym — full text for assistants
 
 Source: https://playpokergym.com/
-Last updated: 2026-12-02.
+Last updated: 2026-12-17.
 
 ## What it is
 
@@ -89,7 +89,7 @@ Practice: https://playpokergym.com/web/?drill=bj-hard9-v2&ref=guide
 Hold the three to a royal and throw the low pair away.
 Why: A low pair pays nothing until it improves to two pair or better. Three suited royal cards like K-Q-J can still make a royal (800 for 1 at max coins), a straight flush, a flush, a straight, or a paying high pair.
 Page: https://playpokergym.com/guides/video-poker-low-pair-or-three-to-a-royal/
-Practice: https://playpokergym.com/web/?drill=vp-low-pair&ref=guide
+Practice: https://playpokergym.com/web/?drill=vp-3-royal-vs-low-pair&ref=guide
 
 ### Baccarat: Player has 5 — does Player draw?
 Yes. Player draws on 0–5 and stands on 6–7.

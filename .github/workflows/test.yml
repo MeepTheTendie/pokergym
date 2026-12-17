@@ -37,16 +37,15 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Provide chromium on PATH
+      - name: Check Chromium availability
         run: |
           CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$CHROME" ]; then
             echo "::error::No Chromium/Chrome binary found on this runner"
             exit 1
           fi
-          sudo ln -sf "$CHROME" /usr/local/bin/chromium
           echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
-          chromium --version
+          "$CHROME" --version
       - run: npm run test:browser-core
 
   browser-offline:
@@ -60,16 +59,15 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Provide chromium on PATH
+      - name: Check Chromium availability
         run: |
           CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$CHROME" ]; then
             echo "::error::No Chromium/Chrome binary found on this runner"
             exit 1
           fi
-          sudo ln -sf "$CHROME" /usr/local/bin/chromium
           echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
-          chromium --version
+          "$CHROME" --version
       - run: npm run test:browser-offline
 
   browser-storage:
@@ -83,16 +81,15 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Provide chromium on PATH
+      - name: Check Chromium availability
         run: |
           CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$CHROME" ]; then
             echo "::error::No Chromium/Chrome binary found on this runner"
             exit 1
           fi
-          sudo ln -sf "$CHROME" /usr/local/bin/chromium
           echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
-          chromium --version
+          "$CHROME" --version
       - run: npm run test:browser-storage
 
   bend:

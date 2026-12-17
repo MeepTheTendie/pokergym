@@ -133,7 +133,7 @@ export const scenarios = [
       'A low pair pays nothing until it improves to two pair or better. Three suited royal cards like K-Q-J can still make a royal (800 for 1 at max coins), a straight flush, a flush, a straight, or a paying high pair.',
       'In the exact deal 5-5 with K-Q-J suited, the coach rates holding K-Q-J at about 1.02 per coin bet and holding 5-5 at about 0.82. That is one of the few holds where breaking a pair is right.',
     ],
-    cta: ['Play this exact hand', '/web/?drill=vp-low-pair&ref=guide'],
+    cta: ['Play this exact hand', '/web/?drill=vp-3-royal-vs-low-pair&ref=guide'],
     related: [['video-poker-pair-of-jacks-or-four-to-a-flush', 'Pair of jacks or 4 to a flush?'], ['video-poker-trips-or-flush-draw', 'Three of a kind or four to a flush?'], ['video-poker-two-pair-hold-both', 'Two pair: hold both or chase trips?']],
     faq: [
       ['Do you break a low pair for 3 to a royal?', 'Yes, in 9/6 Jacks or Better. Three to a royal ranks above a low pair; four to a royal ranks above even a high pair.'],

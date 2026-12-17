@@ -20,9 +20,10 @@ export function reasonFor(kept, variant) {
   const pairs = groups.filter((n) => n === 2).length;
 
   if (groups[0] === 4) {
-    return kept.length === 5
-      ? 'Four of a kind already pays, so keep all five cards.'
-      : 'Four of a kind already pays; drop the fifth card to chase a better kicker.';
+    if (kept.length === 5) return 'Four of a kind already pays, so keep all five cards.';
+    return variant?.quadTiers
+      ? 'Four of a kind already pays; drop the fifth card to chase a better kicker.'
+      : 'Four of a kind already pays; holding all four locks in the payout.';
   }
   if (groups[0] === 3 && groups[1] === 2) {
     return 'Full house already pays, so keep all five cards.';
@@ -43,7 +44,7 @@ export function reasonFor(kept, variant) {
     if (ranks.every((r) => r >= 10)) {
       return made ? 'That is a royal flush. Keep all five cards.' : `${kept.length} cards to a royal flush.`;
     }
-    if (isSuitedRun(ranks)) {
+    if (fitsStraightWindow(ranks, 0)) {
       return made ? 'That is a straight flush. Keep all five cards.' : `${kept.length} cards to a straight flush.`;
     }
     return made ? 'That is a flush. Keep all five cards.' : `${kept.length} cards to a flush.`;
@@ -87,21 +88,11 @@ function wildReasonFor(kept, wildRank) {
   }
   if (kept.length >= 3 && allSameNatSuit && new Set(natRanks).size === natRanks.length) {
     if (natRanks.every((r) => r >= 10)) return `${kept.length} cards to a wild royal flush.`;
-    if (canCompleteStraightWithWilds(natRanks, wilds)) return `${kept.length} cards to a straight flush with wilds.`;
+    if (fitsStraightWindow(natRanks, wilds)) return `${kept.length} cards to a straight flush with wilds.`;
   }
   return wilds === 1
     ? 'Keep the wild deuce with this draw for the best return.'
     : 'Keep the wild deuces with this draw for the best return.';
-}
-
-// Consecutive ranks with no pair, allowing the ace to play low (A-2-3).
-function isSuitedRun(ranks) {
-  const unique = [...new Set(ranks)].sort((a, b) => a - b);
-  if (unique.length !== ranks.length) return false;
-  const run = (values) => values.every((r, i) => i === 0 || r === values[i - 1] + 1);
-  if (run(unique)) return true;
-  if (!unique.includes(14)) return false;
-  return run([1, ...unique.filter((r) => r !== 14)]);
 }
 
 function isFiveCardStraight(ranks) {
@@ -122,17 +113,18 @@ function straightDrawOuts(ranks) {
   return completingRanks * 4;
 }
 
-function canCompleteStraightWithWilds(natRanks, wilds) {
+// True when distinct natural ranks fit inside at least one 5-card straight
+// window (A-2-3-4-5 through 10-J-Q-K-A), covering gapped draws like 4-6-7-8.
+function fitsStraightWindow(natRanks, wilds = 0) {
   const unique = new Set(natRanks);
-  if (unique.size !== natRanks.length) return false;
-  // Check every 5-card straight window (A-2-3-4-5 through 10-J-Q-K-A).
+  if (unique.size !== natRanks.length || unique.size + wilds > 5) return false;
   for (let low = 1; low <= 10; low++) {
     let covered = 0;
     for (const r of unique) {
       const val = r === 14 && low === 1 ? 1 : r;
       if (val >= low && val < low + 5) covered++;
     }
-    if (covered === unique.size && unique.size + wilds <= 5) return true;
+    if (covered === unique.size) return true;
   }
   return false;
 }

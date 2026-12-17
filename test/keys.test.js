@@ -7,8 +7,8 @@ const hand = (game, handDone = false) => ({ screen: 'battle', game, handDone });
 test('video poker: 1–5 hold, D and Enter deal/draw', () => {
   for (let i = 1; i <= 5; i++) assert.deepEqual(keyAction(String(i), hand('videopoker')), { card: i - 1 });
   assert.equal(keyAction('6', hand('videopoker')), null);
-  assert.deepEqual(keyAction('d', hand('videopoker')), { buttons: ['btnDraw', 'btnDeal'] });
-  assert.deepEqual(keyAction('D', hand('videopoker')), { buttons: ['btnDraw', 'btnDeal'] });
+  assert.deepEqual(keyAction('d', hand('videopoker')), { buttons: ['btnDraw', 'btnNext', 'btnDeal'] });
+  assert.deepEqual(keyAction('D', hand('videopoker')), { buttons: ['btnDraw', 'btnNext', 'btnDeal'] });
   assert.deepEqual(keyAction('Enter', hand('videopoker')).buttons.slice(1), ['btnDraw', 'btnDeal']);
 });
 
@@ -55,7 +55,8 @@ test('lesson and title screens', () => {
   assert.deepEqual(keyAction('Enter', { screen: 'lesson' }), { advance: true });
   assert.deepEqual(keyAction(' ', { screen: 'lesson' }), { advance: true });
   assert.deepEqual(keyAction('Escape', { screen: 'lesson' }), { buttons: ['btnSkip'] });
-  assert.deepEqual(keyAction('Enter', { screen: 'title' }), { buttons: ['btnDaily', 'btnStart'] });
+  assert.deepEqual(keyAction('Enter', { screen: 'title' }), { buttons: ['btnStart', 'btnDaily'] });
+  assert.deepEqual(keyAction('Enter', { screen: 'title', promoteDaily: true }), { buttons: ['btnDaily', 'btnStart'] });
   assert.equal(keyAction('h', { screen: 'map' }), null);
   assert.equal(keyAction('', hand('blackjack')), null);
   assert.equal(keyAction(undefined, hand('blackjack')), null);

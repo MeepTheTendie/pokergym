@@ -28,9 +28,8 @@ export const SECURITY_HEADERS = {
 export function headersFileText() {
   const lines = Object.entries(SECURITY_HEADERS).map(([name, value]) => `  ${name}: ${value}`);
   // Default: no long-lived caching for HTML/JS/CSS (they are not hashed).
-  // Immutable, long-lived caching for versioned assets and source modules.
+  // Static portraits and fonts use moderate caching with SWR since filenames are unhashed.
   return `/*\n${lines.join('\n')}\n  cache-control: public, max-age=0, must-revalidate\n` +
-    `\n/web/assets/*\n  cache-control: public, max-age=31536000, immutable\n` +
-    `\n/web/fonts/*\n  cache-control: public, max-age=31536000, immutable\n` +
-    `\n/src/*\n  cache-control: public, max-age=0, must-revalidate\n`;
+    `\n/web/assets/*\n  cache-control: public, max-age=86400, stale-while-revalidate=604800\n` +
+    `\n/web/fonts/*\n  cache-control: public, max-age=86400, stale-while-revalidate=604800\n`;
 }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchChromium, findChromium } from './lib/chromium.mjs';
+import { connectCdp } from './lib/cdp.mjs';
 import { execFileSync } from 'node:child_process';
 
 // Fresh isolated profile; never inspect the owner's browser or account data.
@@ -13,44 +14,12 @@ const url = process.env.POKERGYM_INSTALL_URL ?? 'https://playpokergym.com/web/';
 const temp = await mkdtemp(path.join(tmpdir(), 'pokergym-install-test-'));
 // Shared launcher: free port, bounded retries, Chromium stderr on failure.
 const browser = await launchChromium({ profileDir: temp });
-let ws;
+let cdp;
 try {
   const page = browser.page;
   assert.ok(page?.webSocketDebuggerUrl, 'Isolated Chromium started');
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(resolve => { ws.onopen = resolve; });
-  let id = 0;
-  const pending = new Map(), errors = [];
-  ws.onmessage = event => {
-    const message = JSON.parse(event.data);
-    const request = pending.get(message.id);
-    if (request) {
-      pending.delete(message.id);
-      clearTimeout(request.timeout);
-      message.error ? request.reject(new Error(message.error.message)) : request.resolve(message.result);
-    }
-    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text);
-  };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const next = ++id;
-    const timeout = setTimeout(() => {
-      pending.delete(next); reject(new Error(`Timed out: ${method}`));
-    }, 15000);
-    pending.set(next, { resolve, reject, timeout });
-    ws.send(JSON.stringify({ id: next, method, params }));
-  });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    assert.equal(result.exceptionDetails, undefined, 'Browser evaluation succeeded');
-    return result.result.value;
-  };
-  const waitFor = async expression => {
-    for (let i = 0; i < 200; i++) {
-      if (await evaluate(expression)) return;
-      await sleep(100);
-    }
-    throw new Error(`Timed out: ${expression}`);
-  };
+  cdp = await connectCdp(page.webSocketDebuggerUrl);
+  const { send, evaluate, waitFor, runtimeErrors: errors } = cdp;
   const navigate = async target => {
     await evaluate('window.__installTestPreviousDocument = true');
     await send('Page.navigate', { url: target });
@@ -142,7 +111,7 @@ try {
   assert.deepEqual(errors, [], 'No browser runtime errors');
   console.log(JSON.stringify({ checkedAt: new Date().toISOString(), url, chromium: execFileSync(findChromium(), ['--version'], { encoding: 'utf8' }).trim(), manifestUrl: manifest.url, startUrl: start.href, icons: data.icons.length, installabilityErrors: [], firstDecisionTaps: 1, firstDecisionMs, firstDecisionGradingAndReview: 'passed', offlineStartUrlSaveResume: 'passed', offlineShortcutDestinations: 'passed', physicalAndroidInstallation: 'unverified' }, null, 2));
 } finally {
-  ws?.close();
+  cdp?.close();
   await browser.close();
   await rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
