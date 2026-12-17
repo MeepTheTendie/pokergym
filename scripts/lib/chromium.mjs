@@ -7,7 +7,8 @@
 // watches the child, retries a bounded number of launches, uses a free port,
 // and reports the browser's own stderr plus its exit status when it gives up.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,6 +30,17 @@ export function findChromium() {
         .split(/\r?\n/).map(line => line.trim()).find(Boolean);
       if (found) return (cachedExecutable = found);
     } catch { /* try the next name */ }
+  }
+  if (process.platform === 'win32') {
+    const winPaths = [
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    ];
+    for (const candidate of winPaths) {
+      if (existsSync(candidate)) return (cachedExecutable = candidate);
+    }
   }
   return (cachedExecutable = null);
 }
@@ -128,17 +140,22 @@ export async function launchChromium({ profileDir, extraArgs = [], timeoutMs = 3
     try {
       const page = await waitForPage(port, { deadline: started + timeoutMs, chrome, output });
       if (!page) throw new Error(`Chromium did not expose a page target within ${timeoutMs} ms`);
+      const ownedDir = profileDir ? null : dir;
       return {
         chrome,
         page,
         port,
         profileDir: dir,
-        close: () => killAndWait(chrome),
+        close: async () => {
+          await killAndWait(chrome);
+          if (ownedDir) await rm(ownedDir, { recursive: true, force: true }).catch(() => {});
+        },
       };
     } catch (error) {
       const details = error instanceof BrowserExit ? `${error.message}\n${error.output}` : error.message;
       failures.push(`attempt ${attempt}/${attempts}: ${details}\n${output.text}`.trim());
       await killAndWait(chrome);
+      if (!profileDir) await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
   }
 

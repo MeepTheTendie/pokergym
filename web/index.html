@@ -114,11 +114,11 @@
     <div id="trainerCard" class="hint" hidden></div>
     <p id="playStreakLine" class="hint" hidden></p>
     <div class="row" style="flex-direction:column; gap:10px;">
-      <button id="btnStart" class="primary">Start training</button>
-      <button id="btnContinue">Continue where I left off</button>
-      <button id="btnDaily" hidden>Play today’s Daily Drill</button>
-      <button id="btnPracticeMisses" hidden>Practice my mistakes</button>
-      <button id="btnNew">Choose a playing style</button>
+      <button id="btnStart" type="button" class="primary">Start training</button>
+      <button id="btnContinue" type="button">Continue where I left off</button>
+      <button id="btnDaily" type="button" hidden>Play today’s Daily Drill</button>
+      <button id="btnPracticeMisses" type="button" hidden>Practice my mistakes</button>
+      <button id="btnNew" type="button">Choose a playing style</button>
     </div>
   </div>
   <p class="hint" style="text-align:center;">Free to play. No signup, no deposits, no real money.</p>
@@ -140,8 +140,8 @@
     <p class="hint" id="classDetailText" style="margin:0 0 8px;"></p>
     <div class="badge-list" id="classDetailStats"></div>
     <div class="row">
-      <button id="btnBack">Back</button>
-      <button id="btnBecome" class="primary">Choose this style</button>
+      <button id="btnBack" type="button">Back</button>
+      <button id="btnBecome" type="button" class="primary">Choose this style</button>
     </div>
   </div>
 </section>
@@ -303,28 +303,6 @@
   <div class="window" id="reviewCard"></div>
 </section>
 
-<!-- ============ TUTORIAL ============ -->
-<section id="scr-lesson" class="screen" hidden>
-  <div class="window">
-    <h2 id="lessonTitle">How to Play</h2>
-    <div class="tutbar" id="lessonBar"></div>
-    <div class="statusbox">
-      <div class="row1"><span>Page</span><span id="lessonPage">1/14</span></div>
-      <div class="gauge"><i id="lessonGauge" style="width:7%"></i></div>
-    </div>
-    <div class="dialogue" id="lessonBox" role="button" tabindex="0" aria-labelledby="lessonWho lessonText">
-      <span class="nameplate" id="lessonWho">MASTER</span>
-      <canvas class="dealer" id="lessonDealer" width="48" height="48" aria-hidden="true"></canvas>
-      <p id="lessonText">&nbsp;</p>
-      <span class="prompt" id="lessonPrompt">▼</span>
-    </div>
-    <div class="row">
-      <button id="btnSkip" data-key="ESC" class="primary">Skip lesson</button>
-      <button id="btnLessonNext" data-key="ENTER" class="primary">Next</button>
-    </div>
-  </div>
-</section>
-
 <!-- ============ BATTLE ============ -->
 <section id="scr-battle" class="screen" hidden>
   <div class="battle-stage">
@@ -344,7 +322,7 @@
     <div class="dialogue" id="masterBox" role="button" tabindex="0" aria-labelledby="masterName masterLine">
       <span class="coach-eyebrow">Your coach</span>
       <span class="nameplate" id="masterName">Master Royale</span>
-      <p id="masterLine">&nbsp;</p>
+      <p id="masterLine" aria-live="polite">&nbsp;</p>
       <span class="prompt" id="masterPrompt" hidden>▼</span>
     </div>
 
@@ -374,24 +352,24 @@
     <h2 id="handTitle">Your hand</h2>
     <div id="zones"></div>
     <div class="row battle-action-bar">
-      <button id="btnAsk" data-key="C">Ask coach</button>
-      <button id="btnDeal" data-key="D" class="primary">Deal</button>
-      <button id="btnDraw" data-key="D">Draw</button>
+      <button id="btnAsk" type="button" data-key="C">Ask coach</button>
+      <button id="btnDeal" type="button" data-key="D" class="primary" hidden>Deal</button>
+      <button id="btnDraw" type="button" data-key="D">Draw</button>
     </div>
     <div class="row" id="rowActions" hidden>
-      <button id="btnHit" data-key="H">Hit</button>
-      <button id="btnStand" data-key="S">Stand</button>
-      <button id="btnDouble" data-key="D">Double</button>
-      <button id="btnSplit" data-key="P">Split</button>
+      <button id="btnHit" type="button" data-key="H">Hit</button>
+      <button id="btnStand" type="button" data-key="S">Stand</button>
+      <button id="btnDouble" type="button" data-key="D">Double</button>
+      <button id="btnSplit" type="button" data-key="P">Split</button>
     </div>
     <div class="row" id="rowBet" hidden>
-      <button id="btnBanker">Banker</button>
-      <button id="btnPlayer">Player</button>
-      <button id="btnTie">Tie</button>
+      <button id="btnBanker" type="button">Banker</button>
+      <button id="btnPlayer" type="button">Player</button>
+      <button id="btnTie" type="button">Tie</button>
     </div>
     <div class="row" id="rowPick" hidden>
-      <button id="btnClear" data-key="X">Clear</button>
-      <button id="btnConfirm" data-key="ENTER" class="primary">Confirm five</button>
+      <button id="btnClear" type="button" data-key="X">Clear</button>
+      <button id="btnConfirm" type="button" data-key="ENTER" class="primary">Confirm five</button>
     </div>
     <p class="hint" id="holdHint" hidden style="margin:8px 0 0; text-align:center;">Tap the cards you want to keep, then press Draw.</p>
     <p class="hint" id="pays" style="margin:8px 0 0; text-align:center;"></p>
@@ -405,8 +383,8 @@
       <p id="advice" style="margin:0;"></p>
     </div>
     <div class="row">
-      <button id="btnWhy" data-key="W">Why?</button>
-      <button id="btnApply" data-key="A" class="primary">Apply play</button>
+      <button id="btnWhy" type="button" data-key="W">Why?</button>
+      <button id="btnApply" type="button" data-key="A" class="primary">Apply play</button>
     </div>
     <p class="hint" id="why" hidden style="margin:8px 0 0;"></p>
   </div>
@@ -414,7 +392,7 @@
   <div class="window" id="sessionSummary" hidden></div>
 
   <div class="row" id="battleEndRow" hidden>
-    <button id="btnNext" class="primary" data-key="ENTER">Continue</button>
+    <button id="btnNext" type="button" class="primary" data-key="ENTER">Continue</button>
   </div>
 
   <details class="window payout-panel" id="paytablePanel">

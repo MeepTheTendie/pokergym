@@ -110,13 +110,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": -0.474307,
-        "evGap": 0.060804,
+        "ev": -0.474403,
+        "evGap": 0.060708,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": -0.474307
+            "ev": -0.474403
           },
           {
             "action": "hit",
@@ -154,13 +154,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": -0.363608,
-        "evGap": 0.149099,
+        "ev": -0.363859,
+        "evGap": 0.148847,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": -0.363608
+            "ev": -0.363859
           },
           {
             "action": "hit",
@@ -197,13 +197,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": 0.405962,
-        "evGap": 0.563457,
+        "ev": 0.405055,
+        "evGap": 0.56255,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": 0.405962
+            "ev": 0.405055
           },
           {
             "action": "stand",
@@ -283,13 +283,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": -0.081017,
-        "evGap": 0.104218,
+        "ev": -0.081164,
+        "evGap": 0.104071,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": -0.081017
+            "ev": -0.081164
           },
           {
             "action": "stand",
@@ -412,13 +412,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": -0.048248,
-        "evGap": 0.283935,
+        "ev": -0.048663,
+        "evGap": 0.28352,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": -0.048248
+            "ev": -0.048663
           },
           {
             "action": "hit",
@@ -498,13 +498,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": 0.158438,
-        "evGap": 0.313144,
+        "ev": 0.157991,
+        "evGap": 0.312697,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": 0.158438
+            "ev": 0.157991
           },
           {
             "action": "stand",
@@ -584,13 +584,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": 0.110579,
-        "evGap": 0.027317,
+        "ev": 0.110527,
+        "evGap": 0.027264,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": 0.110579
+            "ev": 0.110527
           },
           {
             "action": "hit",
@@ -627,13 +627,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": 0.166849,
-        "evGap": 0.042612,
+        "ev": 0.166771,
+        "evGap": 0.042534,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": 0.166849
+            "ev": 0.166771
           },
           {
             "action": "hit",
@@ -670,13 +670,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": -0.05118,
-        "evGap": 0.103478,
+        "ev": -0.051366,
+        "evGap": 0.103291,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": -0.05118
+            "ev": -0.051366
           },
           {
             "action": "hit",
@@ -713,13 +713,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": 0.008665,
-        "evGap": 0.09834,
+        "ev": 0.008499,
+        "evGap": 0.098174,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": 0.008665
+            "ev": 0.008499
           },
           {
             "action": "hit",
@@ -756,13 +756,13 @@
       "correctAction": "split",
       "correctActionLabel": "Split",
       "engine": {
-        "ev": -0.007915,
-        "evGap": 0.073952,
+        "ev": -0.008038,
+        "evGap": 0.07383,
         "alternatives": [
           {
             "action": "split",
             "label": "Split",
-            "ev": -0.007915
+            "ev": -0.008038
           },
           {
             "action": "hit",

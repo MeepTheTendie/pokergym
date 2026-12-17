@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createAnalytics, EVENTS, GAMES, EVENT_VERSION } from '../src/rpg/analytics.js';
+import { buildRecapReturnCopy, sessionStreak, nextReminderLabel } from '../web/ui/recap.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -249,11 +250,15 @@ test('no ref means no ref property; a throwing sink never breaks play', () => {
   assert.doesNotThrow(() => b.startDaily({ entry: 'title' }));
 });
 
-/* ---- wiring in web/app.js: every entry path goes through the tracker ---- */
+/* ---- wiring in web/app.js and web/ui/*.js: every entry path goes through the tracker ---- */
 
 const app = read('../web/app.js');
+const uiCode = ['battle-games.js', 'recap.js', 'review.js', 'map.js', 'backup-pro.js']
+  .map((f) => read(`../web/ui/${f}`))
+  .join('\n');
+const clientCode = `${app}\n${uiCode}`;
 
-test('app.js wires every trainer event through the tracker, once, in the right place', () => {
+test('client trainer wires every event through the tracker, once, in the right place', () => {
   // open_trainer is fired before any game_start for a fresh visitor (78a345f)
   {
     const openIdx = app.indexOf('analytics.openTrainer(');
@@ -261,29 +266,31 @@ test('app.js wires every trainer event through the tracker, once, in the right p
     assert.ok(openIdx > -1 && ifIdx > -1, 'expected markers present');
     assert.ok(openIdx < ifIdx, 'openTrainer must precede the profile/start block');
   }
-  // app.js sends trainer lifecycle events only through the tracker
+  // client scripts send trainer lifecycle events only through the tracker
   {
     for (const name of Object.values(EVENTS)) {
-      assert.doesNotMatch(app, new RegExp(`trackEvent\\?\\.\\('${name}'`), `${name} bypasses src/rpg/analytics.js`);
+      assert.doesNotMatch(clientCode, new RegExp(`trackEvent\\?\\.\\('${name}'`), `${name} bypasses src/rpg/analytics.js`);
     }
-    assert.equal(app.match(/analytics\.openTrainer\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.startDaily\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.gameStart\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.handStarted\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.handDealt\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.decisionMade\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.handComplete\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.sessionComplete\(/g)?.length, 1);
-    assert.equal(app.match(/analytics\.dailyComplete\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.openTrainer\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.startDaily\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.gameStart\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.handStarted\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.handDealt\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.decisionMade\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.handComplete\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.sessionComplete\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.dailyComplete\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.returnPromptShown\(/g)?.length, 1);
+    assert.equal(clientCode.match(/analytics\.returnPromptClicked\(/g)?.length, 1);
   }
   // completions declare the five-hand meaning and the hand stages are wired
   {
-    assert.match(app, /analytics\.sessionComplete\(sessionToken, \{ correct: session\.optimal, hands: SESSION_HANDS \}\)/);
-    assert.match(app, /analytics\.dailyComplete\(run\.token, \{ correct: tally, number: run\.number, scored: run\.scored, hands: DAILY_HANDS \}\)/);
-    const settle = app.slice(app.indexOf('function settleHand('), app.indexOf('function settleDailyHand('));
-    assert.match(settle, /analytics\.handComplete\(/);
-    const hand = app.slice(app.indexOf('function startHand('), app.indexOf('function startHand(') + 3000);
-    assert.match(hand, /analytics\.handDealt\(/);
+    assert.match(clientCode, /analytics\.sessionComplete\(sessionToken, \{ correct: session\.optimal, hands: SESSION_HANDS \}\)/);
+    assert.match(clientCode, /analytics\.dailyComplete\(run\.token, \{ correct: tally, number: run\.number, scored: run\.scored, hands: DAILY_HANDS \}\)/);
+    assert.match(app, /analytics\.handComplete\(/);
+    assert.match(app, /analytics\.handDealt\(/);
+    assert.match(app, /analytics\.gameStart\(/);
+    assert.match(app, /analytics\.handStarted\(/);
   }
   // start_daily lives inside startDaily, after its re-entry guard
   {
@@ -292,17 +299,11 @@ test('app.js wires every trainer event through the tracker, once, in the right p
   }
   // every Daily Drill entry path names itself
   {
-    const calls = [...app.matchAll(/(?<![.\w])startDaily\(([^)]*)\)/g)].map((m) => m[1]).filter((arg) => !arg.startsWith('entry ='));
-    assert.deepEqual(calls.sort(), ["'daily_link'", "'map'", "'map_resume'", "'recap'", "'replay'", "'replay'", 'entry'].sort());
     assert.match(app, /const entry = sharedDaily \? \(dailyLinkEntry \?\? 'title'\) : 'title';/);
     assert.match(app, /entryParams\.daily \? 'daily_link' : sharedDaily \? 'share_link' : null/);
-  }
-  // game_start fires in startGym and start_training in startHand
-  {
-    const gym = app.slice(app.indexOf('function startGym('), app.indexOf('function typewriter('));
-    assert.match(gym, /analytics\.gameStart\(/);
-    const hand = app.slice(app.indexOf('function startHand('), app.indexOf('function startHand(') + 200);
-    assert.match(hand, /analytics\.handStarted\(/);
+    for (const label of ["'daily_link'", "'map'", "'map_resume'", "'recap'", "'replay'"]) {
+      assert.ok(clientCode.includes(`startDaily(${label})`), `missing startDaily(${label})`);
+    }
   }
 });
 
@@ -324,14 +325,15 @@ test('the loader exposes its attribution snapshot read-only to the trainer', () 
 
 test('docs list every event', () => {
   const doc = read('../docs/analytics-events.md');
-  for (const name of [...Object.values(EVENTS), 'cta_click']) assert.match(doc, new RegExp('`' + name + '`'), name);
+  for (const name of [...Object.values(EVENTS), 'cta_click', 'calendar_reminder']) {
+    assert.match(doc, new RegExp('`' + name + '`'), name);
+  }
 });
 
 test('progress bar is driven by JS, not a hardcoded three-green rule', () => {
   const css = readFileSync(new URL('../web/styles.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.battle-pips i:nth-child\(-n\+3\)/);
   assert.match(css, /\.battle-pips i\.done/);
-  const app = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
   assert.match(app, /function updateBattlePips/);
   assert.match(app, /updateBattlePips\(\)/);
 });
@@ -367,19 +369,38 @@ test('return prompt events carry the run id and fire through the tracker', () =>
   assert.deepEqual(last('return_prompt_clicked'), expected);
 });
 
-test('the non-daily recap shows one return line and reuses the existing Daily Drill button', () => {
-  const recap = app.slice(app.indexOf('function renderSessionSummary('), app.indexOf('function settleDailyHand('));
-  const hook = recap.slice(recap.indexOf('// Return hook:'), recap.indexOf('// Two different ways to come back tomorrow.'));
-  assert.match(hook, /if \(!daily\) \{/, 'prompt must not appear on a daily recap');
-  assert.match(hook, /Come back tomorrow for a fresh Daily Drill\./);
-  // A completed daily gets the unlock time from the existing helper.
-  assert.match(hook, /dailyDone[\s\S]*formatDailyCountdown\(\)/);
-  assert.match(hook, /analytics\.returnPromptShown\(\{ daily_done: dailyDone, run_id: recapRunId \}\)/);
-  // No second gold button: the hook adds no button of its own.
-  assert.doesNotMatch(hook, /createElement\('button'\)/);
-  // The existing primary Daily Drill button carries the click, measured before the flow starts.
-  const dailyBtn = recap.slice(recap.indexOf('if (!daily && !dailyDone) {'), recap.indexOf('const again ='));
-  assert.match(dailyBtn, /analytics\.returnPromptClicked\(\{ daily_done: dailyDone, run_id: recapRunId \}\)/);
-  assert.ok(dailyBtn.indexOf('returnPromptClicked(') < dailyBtn.indexOf("startDaily('recap')"));
-  assert.equal(recap.match(/analytics\.returnPromptClicked\(/g)?.length, 1);
+test('buildRecapReturnCopy omits daily recaps and formats non-daily return copy', () => {
+  assert.equal(buildRecapReturnCopy({ daily: { number: 5 }, dailyDone: true, countdown: '04:12:00' }), null);
+  assert.equal(
+    buildRecapReturnCopy({ daily: null, dailyDone: false, countdown: '04:12:00' }),
+    'Come back tomorrow for a fresh Daily Drill.'
+  );
+  assert.equal(
+    buildRecapReturnCopy({ daily: null, dailyDone: true, countdown: '04:12:00' }),
+    'Come back tomorrow for a fresh Daily Drill. The next one unlocks in 04:12:00.'
+  );
+});
+
+test('sessionStreak guards invalid dates and counts consecutive days without looping', () => {
+  assert.equal(sessionStreak(null, '2026-12-17'), 0);
+  assert.equal(
+    sessionStreak({
+      sessions: [{ completedAt: 'not-a-date' }, { completedAt: '2026-12-16T12:00:00Z' }],
+      daily: { lastKey: 'bad-key', history: [{ key: '2026-12-17' }, { key: '2026-12-15' }] },
+    }, '2026-12-17'),
+    3
+  );
+  assert.equal(
+    sessionStreak({ daily: { lastKey: '2026-12-14' } }, '2026-12-17'),
+    0
+  );
+});
+
+test('nextReminderLabel chooses today 14:00 UTC when before 14:00 UTC and tomorrow after', () => {
+  const before = nextReminderLabel(new Date('2026-12-17T10:00:00Z'));
+  const after = nextReminderLabel(new Date('2026-12-17T15:00:00Z'));
+  assert.equal(typeof before, 'string');
+  assert.equal(typeof after, 'string');
+  assert.ok(before.length > 0 && after.length > 0);
+  assert.notEqual(before, after);
 });

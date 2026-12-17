@@ -255,4 +255,79 @@ test('Pro endpoints enforce auth, method, cross-site origin, amount, and expiry 
     body: JSON.stringify({ email: 'nobody@example.com' }),
   }), env);
   assert.equal(missing.status, 404);
+
+  // Missing Content-Type on restore returns 400.
+  const noCt = await handleProRestore(new Request('https://playpokergym.com/api/pro/restore', {
+    method: 'POST',
+    body: JSON.stringify({ email: 'nobody@example.com' }),
+  }), env);
+  assert.equal(noCt.status, 400);
+});
+
+test('Pro webhook enforces currency, fail-closed min amount, monthly round-trip, message dedupe, and expiry 410', async () => {
+  const env = configuredEnv({
+    PRO_LIFETIME_ITEM: 'LIFETIME29',
+    PRO_MONTHLY_MIN_AMOUNT: '5',
+    PRO_LIFETIME_MIN_AMOUNT: '25',
+  });
+
+  // Non-USD currency rejected.
+  const jpy = await handleKofiWebhook(kofiRequest({
+    verification_token: 'tok', type: 'Subscription', email: 'jpy@example.com',
+    amount: '500', currency: 'JPY', message_id: 'm-jpy',
+  }), env);
+  assert.deepEqual(await jpy.json(), { ok: true, ignored: true });
+
+  // Boolean amount rejected.
+  const boolAmt = await handleKofiWebhook(kofiRequest({
+    verification_token: 'tok', type: 'Subscription', email: 'bool@example.com',
+    amount: true, currency: 'USD', message_id: 'm-bool',
+  }), env);
+  assert.deepEqual(await boolAmt.json(), { ok: true, ignored: true });
+
+  // Malformed min-amount env fails closed instead of open.
+  const badMinEnv = configuredEnv({ PRO_MONTHLY_MIN_AMOUNT: '$5' });
+  const badMin = await handleKofiWebhook(kofiRequest({
+    verification_token: 'tok', type: 'Subscription', email: 'bad@example.com',
+    amount: '0.01', currency: 'USD', message_id: 'm-badmin',
+  }), badMinEnv);
+  assert.deepEqual(await badMin.json(), { ok: true, ignored: true });
+
+  // Monthly Subscription happy path + message_id dedupe + restore + verifyProCode.
+  const sub = await handleKofiWebhook(kofiRequest({
+    verification_token: 'tok', type: 'Subscription', email: 'sub@example.com',
+    amount: '6.00', currency: 'USD', message_id: 'm-sub-1',
+  }), env);
+  assert.deepEqual(await sub.json(), { ok: true, tier: 'monthly' });
+
+  const dup = await handleKofiWebhook(kofiRequest({
+    verification_token: 'tok', type: 'Subscription', email: 'sub@example.com',
+    amount: '6.00', currency: 'USD', message_id: 'm-sub-1',
+  }), env);
+  assert.deepEqual(await dup.json(), { ok: true, duplicate: true });
+
+  const restoreRes = await handleProRestore(new Request('https://playpokergym.com/api/pro/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'sub@example.com' }),
+  }), env);
+  assert.equal(restoreRes.status, 200);
+  const restored = await restoreRes.json();
+  assert.equal(restored.tier, 'monthly');
+  const verified = await verifyProCode(restored.code, Math.floor(Date.now() / 1000), {
+    publicKeyJwk: TEST_FIXTURE.publicKeyJwk,
+  });
+  assert.equal(verified?.tier, 'monthly');
+
+  // Expired stored record returns 410.
+  const emailKey = [...env.PRO_ENTITLEMENTS.store.keys()].find(k => k.startsWith('email:'));
+  const stored = JSON.parse(env.PRO_ENTITLEMENTS.store.get(emailKey));
+  stored.exp = 1000;
+  await env.PRO_ENTITLEMENTS.put(emailKey, JSON.stringify(stored));
+  const expiredRes = await handleProRestore(new Request('https://playpokergym.com/api/pro/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'sub@example.com' }),
+  }), env);
+  assert.equal(expiredRes.status, 410);
 });

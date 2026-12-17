@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
-const read = (file) => readFile(path.join(root, file), 'utf8');
+const read = async (file) => (await readFile(path.join(root, file), 'utf8')).replace(/\r\n/g, '\n');
 
 const pages = [
   { file: 'web/landing.html', url: 'https://playpokergym.com/', types: ['Organization', 'WebSite', 'WebApplication', 'FAQPage'] },

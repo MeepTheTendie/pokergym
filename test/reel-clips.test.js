@@ -20,14 +20,18 @@ test('normalizeClipId accepts p1-p6 with optional QF/AF suffix', () => {
   assert.equal(normalizeClipId(null), null);
 });
 
-test('reelClipFor returns the exact hand spec for each Nov 1-12 pair', () => {
+test('reelClipFor returns the exact hand spec for each Nov 1-12 pair and all slate slugs', () => {
   const ids = reelClipIds();
-  assert.deepEqual(ids, ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
-  for (const id of ids) {
+  assert.deepEqual(ids.slice(0, 6), ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+  assert.ok(ids.length > 6);
+  for (const id of ids.slice(0, 6)) {
     const clip = reelClipFor(`${id}-QF`);
     assert.equal(clip.clip, id);
     assert.equal(clip.pair, Number(id.slice(1)));
     assert.ok(['blackjack', 'videopoker', 'baccarat', 'holdem'].includes(clip.game));
+  }
+  for (const id of ids) {
+    assert.ok(reelClipFor(id), `missing spec for ${id}`);
   }
 });
 

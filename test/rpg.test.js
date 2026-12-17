@@ -71,10 +71,17 @@ test('a correct play awards XP and an incorrect play awards none', () => {
 
 test('a losing hand played correctly still pays full score and XP', () => {
   const base = createProfile('scholar');
-  const winning = applyResult(base, { optimal: true });
-  const r = applyResult(base, { optimal: true });
-  assert.equal(r.gained, winning.gained);
-  assert.equal(r.points, winning.points);
+  const winRound = applyResult(base, { optimal: true, difficulty: 1.5, game: 'blackjack' });
+  const loseRound = applyResult({ ...base, handsPlayed: 0 }, { optimal: true, difficulty: 1.5, game: 'blackjack', coached: false });
+  // Losing the hand (0 payout in game) still receives full decision score and XP when optimal=true.
+  assert.equal(loseRound.gained, winRound.gained);
+  assert.equal(loseRound.points, winRound.points);
+  assert.ok(loseRound.gained > 0 && loseRound.points > 0);
+  // Conversely, an incorrect decision resets streak and earns 0 score/XP even on a winning card draw.
+  const miss = applyResult(loseRound.profile, { optimal: false, difficulty: 1.5, game: 'blackjack' });
+  assert.equal(miss.gained, 0);
+  assert.equal(miss.points, 0);
+  assert.equal(miss.profile.streak, 0);
 });
 
 test('a correct decision scores and grows the streak; a wrong one only resets it', () => {

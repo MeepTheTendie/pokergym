@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchChromium } from './lib/chromium.mjs';
+import { connectCdp } from './lib/cdp.mjs';
 
 // Fresh isolated profile; never inspect the owner's browser or account data.
 // Run against built assets or a deployed pack; no owner browser data is used.
@@ -11,40 +12,12 @@ const url = process.env.POKERGYM_PACK_URL ?? 'http://127.0.0.1:8898/guides/weekl
 const temp = await mkdtemp(path.join(tmpdir(), 'pokergym-install-test-'));
 // Shared launcher: free port, bounded retries, Chromium stderr on failure.
 const browser = await launchChromium({ profileDir: temp });
-let ws;
+let cdp;
 try {
   const page = browser.page;
   assert.ok(page?.webSocketDebuggerUrl, 'Isolated Chromium started');
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(resolve => { ws.onopen = resolve; });
-  let id = 0;
-  const pending = new Map(), errors = [];
-  ws.onmessage = event => {
-    const message = JSON.parse(event.data);
-    const request = pending.get(message.id);
-    if (request) {
-      pending.delete(message.id);
-      clearTimeout(request.timeout);
-      message.error ? request.reject(new Error(message.error.message)) : request.resolve(message.result);
-    }
-    if (message.method === 'Runtime.exceptionThrown') {
-      const details = message.params.exceptionDetails;
-      errors.push(details.exception?.description ?? details.text);
-    }
-  };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const next = ++id;
-    const timeout = setTimeout(() => {
-      pending.delete(next); reject(new Error(`Timed out: ${method}`));
-    }, 15000);
-    pending.set(next, { resolve, reject, timeout });
-    ws.send(JSON.stringify({ id: next, method, params }));
-  });
-  const evaluate = async expression => {
-    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    assert.equal(result.exceptionDetails, undefined, 'Browser evaluation succeeded');
-    return result.result.value;
-  };
+  cdp = await connectCdp(page.webSocketDebuggerUrl);
+  const { send, evaluate, runtimeErrors: errors } = cdp;
   const waitFor = async expression => {
     for (let i = 0; i < 200; i++) {
       if (await evaluate(expression)) return;
@@ -227,7 +200,7 @@ try {
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ url, firstScore: 3, retryScore: 5, reload: 'passed', completedReviewAndSharing: 'passed', explicitOfflineRetry: 'passed', revealBeforeChoice: 'passed', interruptedResume: 'passed', offlineResumeAndUrlVariants: 'passed', invalidAttempt: 'passed', corruptSave: 'passed', deniedAndQuotaStorage: 'passed', unsentEditableFeedback: 'passed', phoneOverflow: false, runtimeErrors: 0 }));
 } finally {
-  ws?.close();
+  cdp?.close();
   await browser.close();
   await rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

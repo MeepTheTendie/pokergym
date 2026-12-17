@@ -82,4 +82,17 @@ test('prototype-chain keys, corrupt daily fields, duplicates, invalid dates, and
   assert.throws(() => readBackup(JSON.stringify({ ...base, mistakes: [{ game: 'blackjack', situation: '   ', chosen: 'hit', correction: 'stand' }] })), /Invalid backup/);
   assert.throws(() => readBackup(JSON.stringify({ ...base, daily: { ...base.daily, lastKey: '2026-02-30' } })), /Invalid backup/);
   assert.throws(() => readBackup(JSON.stringify({ ...base, pro: { tier: 'lifetime', exp: 999 } })), /Invalid backup/);
+
+  // Malformed completedAt / startedAt strings must be rejected by readBackup and dropped by sanitizeProfile.
+  assert.throws(() => readBackup(JSON.stringify({
+    ...base,
+    sessions: [{ gymId: 'pokergym', played: 5, optimal: 3, startedAt: '2026-01-01T00:00:00Z', completedAt: 'not-a-date' }],
+  })), /Invalid backup/);
+  const partialSessionProfile = {
+    ...base,
+    sessions: [{ gymId: 'pokergym', played: 2, optimal: 1, startedAt: '2026-01-01T00:00:00Z', completedAt: '2026-01-01T00:01:00Z' }],
+  };
+  const sanitizedPartial = sanitizeProfile(partialSessionProfile);
+  assert.deepEqual(sanitizedPartial.sessions, []);
+  assert.doesNotThrow(() => writeBackup(sanitizedPartial));
 });

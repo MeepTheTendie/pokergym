@@ -31,7 +31,7 @@ test('every scenario has a page, a sitemap entry and an assistant entry', () => 
   }
 });
 
-test('every internal guide link resolves and no page links to itself', () => {
+test('every internal guide link resolves and no page links to itself', async () => {
   for (const s of scenarios) {
     const html = readFileSync(page(s.slug), 'utf8');
     const links = [...html.matchAll(/href="\/guides\/([^"#]+)\/"/g)].map(m => m[1]);
@@ -40,6 +40,15 @@ test('every internal guide link resolves and no page links to itself', () => {
     }
     const related = s.related.map(([slug]) => slug);
     assert.ok(!related.includes(s.slug), `${s.slug} links to itself`);
+  }
+  const validPracticeGames = new Set(['videopoker', 'blackjack', 'baccarat', 'holdem']);
+  const { findDrill } = await import('../src/rpg/drills.js');
+  for (const s of scenarios) {
+    const ctaUrl = new URL(s.cta[1], 'https://playpokergym.com');
+    const drill = ctaUrl.searchParams.get('drill');
+    const practice = ctaUrl.searchParams.get('practice');
+    if (drill) assert.ok(findDrill(drill), `${s.slug}: CTA drill ${drill} exists`);
+    if (practice) assert.ok(validPracticeGames.has(practice), `${s.slug}: CTA practice ${practice} valid`);
   }
 });
 

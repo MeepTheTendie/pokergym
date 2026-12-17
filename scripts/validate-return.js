@@ -19,7 +19,7 @@ for (let i = 0; i < hands; i++) {
 
 const n = evs.length;
 const meanEv = evs.reduce((a, b) => a + b, 0) / n;
-const variance = evs.reduce((a, b) => a + (b - meanEv) ** 2, 0) / (n - 1);
+const variance = evs.reduce((a, b) => a + (b - meanEv) ** 2, 0) / Math.max(1, n - 1);
 const stderr = Math.sqrt(variance / n);
 
 console.log('');

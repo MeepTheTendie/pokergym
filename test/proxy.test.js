@@ -76,9 +76,10 @@ test('worker proxies /ingest/* without counting or touching assets', async () =>
     assert.equal(calls[0].method, 'POST');
     assert.deepEqual(served, []);
 
-    // The SDK asset is fetched from the assets host with GET even if a method
-    // other than GET arrives.
-    await worker.fetch(new Request('https://playpokergym.com/ingest/static/array.js', { method: 'POST' }), env, ctx);
+    // The SDK asset endpoint only accepts GET/HEAD.
+    const postAsset = await worker.fetch(new Request('https://playpokergym.com/ingest/static/array.js', { method: 'POST', body: 'x' }), env, ctx);
+    assert.equal(postAsset.status, 405);
+    await worker.fetch(new Request('https://playpokergym.com/ingest/static/array.js', { method: 'GET' }), env, ctx);
     assert.equal(calls[1].url, 'https://us-assets.i.posthog.com/static/array.js');
     assert.equal(calls[1].method, 'GET');
 
@@ -150,6 +151,25 @@ test('ingest blocks cross-site requests, strips cookies/CORS, rejects HTML, and 
       duplex: 'half',
     }), env, {});
     assert.equal(bigRes.status, 413);
+
+    // Active XML/XHTML types and upstream 3xx redirects are rejected with 502; cf-* headers stripped.
+    let seenHeaders = null;
+    globalThis.fetch = async (_url, init) => {
+      seenHeaders = init.headers;
+      return new Response('<x/>', { status: 200, headers: { 'content-type': 'application/xhtml+xml' } });
+    };
+    const xmlRes = await worker.fetch(new Request('https://playpokergym.com/ingest/e/', {
+      method: 'POST',
+      headers: { 'cf-connecting-ip': '203.0.113.5', 'content-length': '999', 'content-type': 'application/json' },
+      body: '{}',
+    }), env, {});
+    assert.equal(xmlRes.status, 502);
+    assert.equal(seenHeaders.get('cf-connecting-ip'), null);
+    assert.equal(seenHeaders.get('content-length'), null);
+
+    globalThis.fetch = async () => new Response(null, { status: 302, headers: { location: 'https://evil.example/' } });
+    const redirRes = await worker.fetch(new Request('https://playpokergym.com/ingest/e/', { method: 'GET' }), env, {});
+    assert.equal(redirRes.status, 502);
   } finally {
     globalThis.fetch = original;
   }

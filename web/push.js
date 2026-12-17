@@ -67,13 +67,18 @@ export async function enablePush() {
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC),
     });
     const json = sub.toJSON();
+    if (!json?.endpoint || !json?.keys) {
+      if (!existing) await sub.unsubscribe().catch(() => {});
+      window.trackEvent?.('push_subscribe', { result: 'error' });
+      return 'error';
+    }
     const response = await fetch('/push/subscribe', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
     });
     if (!response.ok) {
-      await sub.unsubscribe().catch(() => {});
+      if (!existing) await sub.unsubscribe().catch(() => {});
       window.trackEvent?.('push_subscribe', { result: 'error' });
       return 'error';
     }

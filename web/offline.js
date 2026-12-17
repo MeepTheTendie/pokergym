@@ -1,7 +1,8 @@
 const status = document.getElementById('offlineStatus');
 // Embedded distributions keep their host's storage and service workers untouched.
 if (status && window.top === window && document.querySelector('link[rel="manifest"]')) {
-  document.getElementById('installHelp').hidden = false;
+  const installHelp = document.getElementById('installHelp');
+  if (installHelp) installHelp.hidden = false;
   const installButton = document.getElementById('btnInstall');
   const installStatus = document.getElementById('installStatus');
   let installPrompt;
@@ -10,9 +11,9 @@ if (status && window.top === window && document.querySelector('link[rel="manifes
   const installed = () => {
     installationComplete = true;
     installPrompt = undefined;
-    installButton.hidden = true;
-    document.getElementById('installHelp').hidden = true;
-    installStatus.textContent = 'Open from your apps or home screen for quick practice.';
+    if (installButton) installButton.hidden = true;
+    if (installHelp) installHelp.hidden = true;
+    if (installStatus) installStatus.textContent = 'Open from your apps or home screen for quick practice.';
   };
   if (standalone()) installed();
   window.addEventListener('beforeinstallprompt', event => {
@@ -48,8 +49,8 @@ if (status && window.top === window && document.querySelector('link[rel="manifes
     const legacyScope = new URL('.', import.meta.url);
     navigator.serviceWorker.getRegistrations()
       .then(all => Promise.all(all.filter(r => r.scope === legacyScope.href).map(r => r.unregister())))
-      .catch(() => {});
-    navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' })
+      .catch(() => {})
+      .then(() => navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }))
       .then(async registration => {
         const installing = registration.installing;
         installing?.addEventListener('statechange', () => {

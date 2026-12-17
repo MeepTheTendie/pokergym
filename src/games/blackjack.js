@@ -165,11 +165,16 @@ function advanceOrFinish(round) {
   if (!nextOpenHand(round)) finishRound(round);
 }
 
+function drawCard(round) {
+  if (!round.deck || round.deck.length === 0) throw new Error('shoe exhausted');
+  return round.deck.shift();
+}
+
 export function hit(round) {
   if (!round || round.settled) throw new Error('the round is already settled');
   const hand = currentHand(round);
   if (!hand || hand.status !== 'open') throw new Error('there is no open hand to act on');
-  hand.cards.push(round.deck.shift());
+  hand.cards.push(drawCard(round));
   const { total } = sumHand(hand.cards);
   round.log.push(`YOU HIT. ${total}.`);
   if (total > BLACKJACK_TOTAL) {
@@ -200,7 +205,7 @@ export function double(round) {
   if (!canDoubleHand(round, hand)) throw new Error('you may only double on your first two cards');
   hand.bet *= 2;
   hand.doubled = true;
-  hand.cards.push(round.deck.shift());
+  hand.cards.push(drawCard(round));
   const { total } = sumHand(hand.cards);
   round.log.push(`YOU DOUBLE TO ${hand.bet} AND TAKE ONE CARD. ${total}.`);
   if (total > BLACKJACK_TOTAL) {
@@ -225,17 +230,22 @@ export function split(round) {
   }
   const [first, second] = hand.cards;
   const isAces = first.r === 14;
-  hand.cards = [first, round.deck.shift()];
+  hand.cards = [first, drawCard(round)];
   hand.fromSplit = true;
-  round.hands.push({
-    ...newHand([second, round.deck.shift()], hand.bet),
+  const splitHand = {
+    ...newHand([second, drawCard(round)], hand.bet),
     fromSplit: true,
-  });
-  round.log.push(`YOU SPLIT THE ${rankName(first.r)}S. TWO HANDS, TWO BETS OF ${hand.bet}.`);
+  };
+  round.hands.push(splitHand);
+  round.log.push(`YOU SPLIT THE ${rankName(first.r)}S. NOW ${round.hands.length} HANDS, BET ${hand.bet} EACH.`);
   if (isAces) {
     for (const h of round.hands) if (h.status === 'open') h.status = 'stand';
     round.log.push('SPLIT ACES GET EXACTLY ONE CARD EACH AND THEN THEY STAND. NO EXCEPTIONS.');
     advanceOrFinish(round);
+  } else {
+    if (sumHand(hand.cards).total === BLACKJACK_TOTAL) hand.status = 'stand';
+    if (sumHand(splitHand.cards).total === BLACKJACK_TOTAL) splitHand.status = 'stand';
+    if (hand.status !== 'open') advanceOrFinish(round);
   }
   return round;
 }
@@ -251,7 +261,7 @@ export function dealerPlay(round) {
     while (true) {
       const { total } = sumHand(round.dealerHand);
       if (total >= DEALER_STANDS) break;
-      round.dealerHand.push(round.deck.shift());
+      round.dealerHand.push(drawCard(round));
       round.log.push(`DEALER HITS. NOW ${sumHand(round.dealerHand).total}.`);
     }
   }

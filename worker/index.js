@@ -1,13 +1,16 @@
-// Poker Gym edge worker: an aggregate, privacy-friendly visit counter in front
-// of the static assets. Runs only for the paths listed in wrangler.jsonc
-// assets.run_worker_first; every other request goes straight to assets.
-// Counting failures never prevent serving assets.
+// Poker Gym edge worker: routing, redirects, first-party PostHog proxy, web push,
+// Pro API, and aggregate visit counting in front of static assets. Runs first
+// for paths listed in wrangler.jsonc assets.run_worker_first (plus asset-miss
+// fallback). Counting failures never prevent serving assets.
 import { countBucket, dataPoint } from './count.js';
 import { cleanCampaign } from '../src/rpg/links.js';
 import { isIngestPath, proxyPostHog } from './proxy.js';
 import { SECURITY_HEADERS } from './security.js';
-import { isPushEndpoint, sendPush, subscriptionId, validSubscription, validateSubscriptionKey } from './push.js';
+import {
+  importVapidKey, isPushEndpoint, sendPush, subscriptionId, validSubscription, validateSubscriptionKey,
+} from './push.js';
 import { handleProApi, isProApiPath } from './pro.js';
+import { isCrossSite, jsonResponse, readBoundedJson } from './http.js';
 
 // One reminder a day, 09:00 America/Chicago in winter / 08:00 in summer.
 // The copy says "a reminder", never "every day at a time", so DST is harmless.
@@ -18,84 +21,36 @@ const PUSH_PAYLOAD = JSON.stringify({
   tag: 'daily-drill',
 });
 
-function pushJson(body, status = 200, extraHeaders = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      ...SECURITY_HEADERS,
-      ...extraHeaders,
-    },
-  });
-}
-
-function isCrossSite(request) {
-  const secFetchSite = request.headers.get('sec-fetch-site');
-  if (secFetchSite && secFetchSite.toLowerCase() === 'cross-site') return true;
-  const origin = request.headers.get('origin');
-  if (!origin) return false;
-  try {
-    return new URL(origin).origin !== new URL(request.url).origin;
-  } catch {
-    return true;
-  }
-}
-
-async function readJson(request, limit = 4096) {
-  // Reject an oversized declared body before touching the stream, then enforce
-  // the same cap while reading so a missing or lying Content-Length cannot
-  // force the isolate to buffer an arbitrarily large request.
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > limit) return null;
-  if (!request.body) return null;
-  const reader = request.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > limit) {
-        await reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return null;
-  } finally {
-    try { reader.releaseLock(); } catch { /* already released */ }
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
-}
-
 // A hard ceiling on stored subscriptions. The endpoint is unauthenticated, so
 // without a cap an attacker with many addresses can grow the namespace (and the
 // daily send loop) without bound. Re-subscribing an existing device is still
 // allowed at the ceiling: only brand-new devices are refused.
 const MAX_SUBSCRIPTIONS = 1000;
 
+async function countSubscriptions(kv) {
+  let total = 0;
+  let cursor;
+  do {
+    const page = await kv.list({ prefix: 'sub:', cursor, limit: 1000 });
+    total += page.keys.length;
+    if (total >= MAX_SUBSCRIPTIONS) return total;
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return total;
+}
+
 async function subscribe(request, env) {
-  if (!env.PUSH_SUBS) return pushJson({ ok: false, error: 'unavailable' }, 503);
-  if (isCrossSite(request)) return pushJson({ ok: false, error: 'forbidden' }, 403);
-  const body = await readJson(request);
-  if (!body || !(await validateSubscriptionKey(body))) return pushJson({ ok: false, error: 'invalid' }, 400);
+  if (!env.PUSH_SUBS) return jsonResponse({ ok: false, error: 'unavailable' }, 503);
+  if (isCrossSite(request)) return jsonResponse({ ok: false, error: 'forbidden' }, 403);
+  const body = await readBoundedJson(request, 4096);
+  if (!body || !(await validateSubscriptionKey(body))) return jsonResponse({ ok: false, error: 'invalid' }, 400);
   try {
     const id = await subscriptionId(body.endpoint);
     const key = `sub:${id}`;
     if (!(await env.PUSH_SUBS.get(key))) {
-      const page = await env.PUSH_SUBS.list({ prefix: 'sub:', limit: 1000 });
-      if (!page.list_complete || page.keys.length >= MAX_SUBSCRIPTIONS) {
-        return pushJson({ ok: false, error: 'full' }, 503);
+      const total = await countSubscriptions(env.PUSH_SUBS);
+      if (total >= MAX_SUBSCRIPTIONS) {
+        return jsonResponse({ ok: false, error: 'full' }, 503);
       }
     }
     const record = {
@@ -104,23 +59,23 @@ async function subscribe(request, env) {
       created: new Date().toISOString(),
     };
     await env.PUSH_SUBS.put(key, JSON.stringify(record));
-    return pushJson({ ok: true });
+    return jsonResponse({ ok: true });
   } catch {
-    return pushJson({ ok: false, error: 'unavailable' }, 503);
+    return jsonResponse({ ok: false, error: 'unavailable' }, 503);
   }
 }
 
 async function unsubscribe(request, env) {
-  if (!env.PUSH_SUBS) return pushJson({ ok: false, error: 'unavailable' }, 503);
-  if (isCrossSite(request)) return pushJson({ ok: false, error: 'forbidden' }, 403);
-  const body = await readJson(request);
+  if (!env.PUSH_SUBS) return jsonResponse({ ok: false, error: 'unavailable' }, 503);
+  if (isCrossSite(request)) return jsonResponse({ ok: false, error: 'forbidden' }, 403);
+  const body = await readBoundedJson(request, 4096);
   const endpoint = body && typeof body.endpoint === 'string' ? body.endpoint : '';
-  if (!isPushEndpoint(endpoint)) return pushJson({ ok: false, error: 'invalid' }, 400);
+  if (!isPushEndpoint(endpoint)) return jsonResponse({ ok: false, error: 'invalid' }, 400);
   try {
     await env.PUSH_SUBS.delete(`sub:${await subscriptionId(endpoint)}`);
-    return pushJson({ ok: true });
+    return jsonResponse({ ok: true });
   } catch {
-    return pushJson({ ok: false, error: 'unavailable' }, 503);
+    return jsonResponse({ ok: false, error: 'unavailable' }, 503);
   }
 }
 
@@ -166,7 +121,8 @@ export default {
     if (url.hostname === 'www.playpokergym.com') {
       url.hostname = 'playpokergym.com';
       url.protocol = 'https:';
-      return redirect(url.href, 301);
+      const status = request.method === 'GET' || request.method === 'HEAD' ? 301 : 308;
+      return redirect(url.href, status);
     }
     // Typed-path attribution: a short path printed on video end screens so
     // hand-typed visitors become attributable (ControlDoc 2026-10-23).
@@ -225,11 +181,11 @@ export default {
     // Web push: the only return path that does not need a platform's
     // permission. Same-origin POSTs from the recap; no PII is stored.
     if (url.pathname === '/push/subscribe') {
-      if (request.method !== 'POST') return pushJson({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'POST' });
+      if (request.method !== 'POST') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'POST' });
       return subscribe(request, env);
     }
     if (url.pathname === '/push/unsubscribe') {
-      if (request.method !== 'POST') return pushJson({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'POST' });
+      if (request.method !== 'POST') return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'POST' });
       return unsubscribe(request, env);
     }
     // Gym Pro: Ko-fi webhook and code-fetch/restore endpoints.
@@ -260,15 +216,25 @@ export default {
     return secure(response);
   },
 
-  // Daily reminder. Dead subscriptions are deleted on 404/410 (or unrecoverable
-  // DataError on a malformed P-256 key) so the list does not rot; any other
-  // failure is logged and retried the next day.
+  // Daily reminder. Dead subscriptions are deleted on 404/410 (or a tagged
+  // invalid subscriber p256dh key) so the list does not rot; server VAPID
+  // key errors abort the run before touching any stored subscriptions.
   async scheduled(event, env, ctx) {
     if (!env.PUSH_SUBS || !env.VAPID_PRIVATE_KEY || !env.VAPID_PUBLIC_KEY) return;
+    let signingKey;
+    try {
+      signingKey = await importVapidKey(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
+    } catch (err) {
+      console.error('push: invalid VAPID key configuration', err?.message || err);
+      return;
+    }
+    const tokenCache = new Map();
     const vapid = {
       publicKey: env.VAPID_PUBLIC_KEY,
       privateKey: env.VAPID_PRIVATE_KEY,
       subject: env.VAPID_SUBJECT || 'mailto:meep@mail.grokbot.com',
+      signingKey,
+      tokenCache,
     };
     const BATCH_SIZE = 10;
     const run = (async () => {
@@ -308,7 +274,7 @@ export default {
                   failed++;
                 }
               } catch (err) {
-                if (err?.name === 'DataError') {
+                if (err?.subscriberKeyInvalid) {
                   await env.PUSH_SUBS.delete(key.name).catch(() => {});
                   dead++;
                 } else {

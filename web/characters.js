@@ -30,12 +30,17 @@ function loadImage(src) {
   return promise;
 }
 
+export function clearImageCache() {
+  cache.clear();
+}
+
 export function drawArt(canvas, id) {
   if (!canvas) return;
+  const ctx = canvas.getContext?.('2d');
+  if (!ctx) return;
   const size = 256;
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  if (canvas.width !== size) canvas.width = size;
+  if (canvas.height !== size) canvas.height = size;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, size, size);
@@ -43,6 +48,7 @@ export function drawArt(canvas, id) {
   const src = TRAINER_FILES[id] ?? MASTER_FILES[id] ?? TRAINER_FILES.grinder;
   loadImage(src).then((img) => {
     if (canvas._drawSeq !== seq) return;
+    if (!img.naturalWidth || !img.naturalHeight) return;
     ctx.clearRect(0, 0, size, size);
     const scale = Math.min(240 / img.naturalWidth, 250 / img.naturalHeight);
     const w = Math.round(img.naturalWidth * scale);

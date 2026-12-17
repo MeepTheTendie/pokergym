@@ -33,6 +33,7 @@ export const VIDEOPOKER_DRILLS = [
   { id: 'vp-four-royal', label: 'FOUR TO A ROYAL', hand: [C(13, 0), C(12, 0), C(11, 0), C(10, 0), C(2, 1)] },
   { id: 'vp-three-royal', label: 'THREE TO A ROYAL', hand: [C(14, 1), C(13, 1), C(12, 1), C(10, 0), C(5, 2)] },
   { id: 'vp-low-pair', label: 'LOW PAIR OR THREE HIGH CARDS', hand: [C(5, 0), C(5, 1), C(13, 2), C(12, 3), C(11, 0)] },
+  { id: 'vp-3-royal-vs-low-pair', label: 'THREE TO A ROYAL OR A LOW PAIR', hand: [C(5, 0), C(5, 1), C(13, 2), C(12, 2), C(11, 2)] },
   { id: 'vp-flush-vs-low-pair', label: 'FOUR TO A FLUSH OR A LOW PAIR', hand: [C(13, 0), C(12, 0), C(7, 0), C(5, 0), C(5, 1)] },
   { id: 'vp-oe-straight', label: 'OPEN-ENDED STRAIGHT', hand: [C(9, 0), C(8, 1), C(7, 2), C(6, 3), C(2, 0)] },
   { id: 'vp-inside-straight', label: 'FOUR TO AN INSIDE STRAIGHT', hand: [C(10, 0), C(9, 1), C(8, 2), C(6, 3), C(2, 0)] },
@@ -72,18 +73,6 @@ export function orderDrills(profile, game) {
     .map(row => row.drill);
 }
 
-// The exact deal for one drill hand: blackjack rigs both hands, video poker
-// rigs the five-card deal. Rotation keeps a five-hand drill from repeating the
-// same situation.
-export function drillScenario(profile, game, index, mode) {
-  const bank = mode === 'weak' ? orderDrills(profile, game) : drillBank(game);
-  if (!bank.length) return null;
-  return bank[index % bank.length];
-}
-
-// Capture once at session start: recording a new mistake must not reshuffle
-// the remaining hands. Existing local practice totals provide the rotation;
-// the captured plan can also preserve this order across reloads.
 export function drillSequence(profile, game, mode) {
   const bank = mode === 'weak' ? orderDrills(profile, game) : drillBank(game);
   if (!bank.length) return [];

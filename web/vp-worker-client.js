@@ -4,11 +4,22 @@
 import { bestHold } from '../src/coach/videopoker.js';
 
 let vpWorker = null;
-let activeJobId = null;
+let activeJobId = 0;
 let activeRound = null;
+let nextJobSeq = 0;
+
+export function resetVpWorker() {
+  if (vpWorker) {
+    try { vpWorker.terminate(); } catch {}
+    vpWorker = null;
+  }
+  activeJobId = 0;
+  activeRound = null;
+}
 
 function getVpWorker() {
   if (vpWorker) return vpWorker;
+  if (typeof Worker === 'undefined') return null;
   try {
     const w = new Worker(new URL('./vp-coach-worker.js', import.meta.url), { type: 'module' });
     w.onmessage = (event) => {
@@ -31,13 +42,14 @@ function getVpWorker() {
 }
 
 export function vpKickoff(round) {
+  if (!round || !Array.isArray(round.hand)) return;
   const w = getVpWorker();
-  if (!w || !round) {
-    if (round) round.vpBest = null;
+  if (!w) {
+    round.vpBest = null;
     return;
   }
   round.vpBest = undefined; // pending
-  const jobId = (round._vpJobId = Math.random().toString(36).slice(2));
+  const jobId = (round._vpJobId = ++nextJobSeq);
   activeJobId = jobId;
   activeRound = round;
   try {
@@ -48,7 +60,10 @@ export function vpKickoff(round) {
 }
 
 export function vpBestFor(round) {
-  const cached = round?.vpBest;
+  if (!round || !Array.isArray(round.hand)) return null;
+  const cached = round.vpBest;
   if (cached && cached.holds) return cached;
-  return bestHold(round.hand, { variant: round.variantId });
+  const computed = bestHold(round.hand, { variant: round.variantId });
+  if (computed) round.vpBest = computed;
+  return computed;
 }

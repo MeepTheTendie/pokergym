@@ -152,8 +152,8 @@ async function main() {
     const people = Number(r.people);
     const d1 = Number(r.d1_returned);
     const d7 = Number(r.d7_returned);
-    const d1Mature = r.cohort_day < today;
-    const d7Mature = r.cohort_day <= addDays(today, -7);
+    const d1Mature = r.cohort_day <= d1Cutoff;
+    const d7Mature = r.cohort_day <= d7Cutoff;
     const d7Due = addDays(r.cohort_day, 7);
     const status = !d1Mature
       ? 'D1 not mature'

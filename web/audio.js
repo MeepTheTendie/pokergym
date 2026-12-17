@@ -796,7 +796,7 @@ export function sfx(name, shift = 0) {
   // earns a "AudioContext was not allowed to start" warning from the browser.
   if (!play || muted || !unlocked) return;
   if (!ensure()) return;
-  if (ctx.state === 'suspended') { ctx.resume().catch(() => {}); return; }
+  if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return; }
   play(ctx.currentTime + 0.001, shift);
 }
 

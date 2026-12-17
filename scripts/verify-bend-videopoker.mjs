@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bend = process.env.BEND_BIN || 'bend';
@@ -16,10 +16,10 @@ if (check.status !== 0) {
 const work = mkdtempSync(path.join(tmpdir(), 'pokergym-bend-vp-'));
 try {
   const out = path.join(work, 'videopoker-win.mjs');
-  const r = spawnSync(bend, [path.join(root, 'src/videopoker-win.bend'), '-o', out], { encoding: 'utf8' });
+  const r = spawnSync(bend, [path.join(root, 'src/videopoker-win.bend'), '-o', out], { cwd: work, encoding: 'utf8' });
   if (r.status !== 0) { console.error(r.stderr || r.stdout); process.exit(1); }
 
-  const mod = await import(out);
+  const mod = await import(pathToFileURL(out).href);
   const bendWin = mod.default.win_code;
 
   const { winCodeOf, VARIANTS } = await import(path.join(root, 'src/games/videopoker.js'));

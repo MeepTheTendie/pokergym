@@ -53,3 +53,10 @@ test('full house, DDB quad-kicker drop, straight draws, and Deuces Wild reasons 
   assert.equal(reasonFor(cards('2s 2h 7d 7c 7s'), dw), 'Five of a kind already pays, so keep all five cards.');
   assert.equal(reasonFor([], jab), 'No strong draw or paying pair here; redraw all five cards.');
 });
+
+test('gapped straight flush draws and non-kicker quad holds are explained accurately', () => {
+  assert.equal(reasonFor(cards('4s 6s 7s 8s'), jab), '4 cards to a straight flush.');
+  assert.equal(reasonFor(cards('5s 7s 8s'), jab), '3 cards to a straight flush.');
+  assert.equal(reasonFor(cards('As 3s 4s 5s'), jab), '4 cards to a straight flush.');
+  assert.equal(reasonFor(cards('Js Jh Jd Jc'), jab), 'Four of a kind already pays; holding all four locks in the payout.');
+});

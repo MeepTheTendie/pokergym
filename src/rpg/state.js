@@ -116,11 +116,7 @@ export function dailyCompleted(profile, key) {
 
 export function setDailyProgress(profile, progress) {
   if (!profile) return profile;
-  const captured = progress == null ? null : {
-    ...progress,
-    results: Array.isArray(progress.results) ? [...progress.results] : progress.results,
-    ...(Array.isArray(progress.plan) ? { plan: progress.plan.map(hand => ({ ...hand })) } : {}),
-  };
+  const captured = progress == null ? null : sanitizeDailyProgress(progress);
   return { ...profile, daily: { ...dailyOf(profile), progress: captured } };
 }
 
@@ -359,6 +355,8 @@ export const count = n => Number.isSafeInteger(n) && n >= 0;
 export const text = (s, max) => typeof s === 'string' && s.length <= max;
 export const game = id => GYMS.some(g => g.game === id);
 export const list = (xs, max, check) => Array.isArray(xs) && xs.length <= max && xs.every(check);
+export const isoDate = s => typeof s === 'string' && s.length <= 100 && !Number.isNaN(Date.parse(s));
+export const sessionResults = (xs, played) => Array.isArray(xs) && xs.length === played && xs.every(v => typeof v === 'boolean');
 export const dayKey = k => {
   if (typeof k !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(k)) return false;
   const [y, m, d] = k.split('-').map(Number);
@@ -393,11 +391,12 @@ function sanitizeSession(s) {
   const played = clampCount(s.played);
   if (played > SESSION_HANDS) return null;
   const out = { gymId: s.gymId, played, dealt: clampCount(s.dealt) || played, optimal: Math.min(clampCount(s.optimal), played),
-    startedAt: typeof s.startedAt === 'string' && s.startedAt.length <= 100 ? s.startedAt : new Date().toISOString() };
+    startedAt: isoDate(s.startedAt) ? s.startedAt : new Date().toISOString() };
+  if (sessionResults(s.results, played)) out.results = s.results.map(Boolean);
   if (validDrillPlan(s.drill, GYM_BY_ID[s.gymId].game)) out.drill = { mode: s.drill.mode, indices: [...s.drill.indices] };
   const reelClip = normalizeClipId(s.reelClip);
   if (reelClip) out.reelClip = reelClip;
-  if (typeof s.completedAt === 'string' && s.completedAt.length <= 100) out.completedAt = s.completedAt;
+  if (isoDate(s.completedAt)) out.completedAt = s.completedAt;
   return out;
 }
 
@@ -439,7 +438,7 @@ export function sanitizeProfile(profile) {
     }
   }
   const mistakes = asList(profile.mistakes).map(sanitizeMistake).filter(Boolean).slice(0, MISTAKE_CAP);
-  const sessions = asList(profile.sessions).map(sanitizeSession).filter(s => s && s.completedAt).slice(0, 30);
+  const sessions = asList(profile.sessions).map(sanitizeSession).filter(s => s && s.completedAt && s.played === SESSION_HANDS).slice(0, 30);
   const active = sanitizeSession(profile.activeSession);
   const handsPlayed = clampCount(profile.handsPlayed);
   // Allowlist: build the profile from known fields only so unknown/tampered
@@ -495,13 +494,17 @@ export function canTrain(profile, gymId) {
 export function beginSession(profile, gymId, now = new Date().toISOString()) {
   if (!canTrain(profile, gymId)) return profile;
   if (profile.activeSession) return profile;
-  return { ...profile, activeSession: { gymId, played: 0, optimal: 0, dealt: 0, startedAt: now } };
+  return { ...profile, activeSession: { gymId, played: 0, optimal: 0, dealt: 0, results: [], startedAt: now } };
 }
 export function scoreSession(profile, optimal, now = new Date().toISOString()) {
   if (!profile?.activeSession || profile.activeSession.played >= SESSION_HANDS) return profile;
+  const prevResults = Array.isArray(profile.activeSession.results) ? profile.activeSession.results : null;
   const session = { ...profile.activeSession,
     played: profile.activeSession.played + 1,
     optimal: profile.activeSession.optimal + (optimal ? 1 : 0) };
+  if (prevResults && prevResults.length === profile.activeSession.played) {
+    session.results = [...prevResults, Boolean(optimal)];
+  }
   if (session.played < SESSION_HANDS) return { ...profile, activeSession: session };
   return { ...profile, activeSession: null,
     sessions: [{ ...session, completedAt: now }, ...(profile.sessions ?? [])].slice(0, 30) };
@@ -527,6 +530,7 @@ export function validMistakeQuiz(quiz, game = "blackjack") {
 export const REVIEW_INTERVALS = [1, 2, 4, 8, 16];
 export const REVIEW_SCORE_BONUS = 5;
 export function localDayKey(date = new Date()) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

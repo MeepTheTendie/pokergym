@@ -213,7 +213,7 @@ export function tieBreakEven() {
 export function quizFor(rng = Math.random) {
   const roll = rng();
   if (roll < 0.5) return betSelectQuiz();
-  if (roll < 0.75) return rotate(commissionQuiz(rng()), rng());
+  if (roll < 0.75) return rotate(commissionQuiz(rng(), rng()), rng());
   return rotate(tieOddQuiz(rng()), rng());
 }
 
@@ -242,11 +242,11 @@ function betSelectQuiz() {
   };
 }
 
-function commissionQuiz(r01) {
+function commissionQuiz(r01, rDistractor = r01) {
   const bet = 20 + Math.floor(r01 * 4) * 20; // 20, 40, 60, 80
   const won = bet * 0.95;
   const distractor = bet + 1;
-  const low = foundDistractor(r01, won, distractor);
+  const low = foundDistractor(rDistractor, won, distractor);
   return {
     type: 'commission',
     prompt: `You win a banker bet of ${bet} units with a 5% commission taken. How many units do you keep from the winnings, not counting your original stake?`,

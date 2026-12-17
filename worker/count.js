@@ -41,6 +41,8 @@ export function isPageLike(headers) {
 export function countBucket(request) {
   if (request.method !== 'GET') return null;
   const url = new URL(request.url);
+  const pgTest = url.searchParams.get('pg_test');
+  if (pgTest !== null && pgTest !== '0') return null;
   const path = pathBucket(url.pathname);
   if (!path || !isPageLike(request.headers)) return null;
   return { path, ref: classifyRef(url.searchParams.get('ref')) };

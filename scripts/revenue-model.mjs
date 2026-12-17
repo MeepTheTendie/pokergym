@@ -4,6 +4,8 @@
 // numbers from Wren's scoreboard: `node scripts/revenue-model.mjs`.
 // Docs: docs/monetization/pricing-analysis.md, docs/monetization/business-plan.md
 
+import { pathToFileURL } from 'node:url';
+
 const KOFI_FEE = 0.05; // Ko-fi free plan on memberships + shop (Gold = 0%, $12/mo)
 const STRIPE_PCT = 0.029;
 const STRIPE_FIXED = 0.3;
@@ -78,7 +80,7 @@ function visitorsFor(target, conv) {
   return Math.round(target / perFinisher / VISITOR_TO_FINISHER_TARGET);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log('Net per sale on Ko-fi free plan: monthly $6 ->', net(6), '| lifetime $29 ->', net(29),
     '| $9 ->', net(9), '| $72 ->', net(72), '| $4.99 ->', net(4.99), '| $39 ->', net(39));
   console.log('Ko-fi Gold ($12/mo) pays for itself above $240 gross/mo.');

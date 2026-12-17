@@ -6,22 +6,11 @@
 // the public key, and the push service only ever sees a signed JWT and an
 // encrypted body.
 
-export function b64urlEncode(bytes) {
-  let binary = '';
-  const view = new Uint8Array(bytes);
-  for (let i = 0; i < view.length; i++) binary += String.fromCharCode(view[i]);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+import { b64urlEncode, b64urlDecode } from './http.js';
 
-export function b64urlDecode(text) {
-  const s = String(text);
-  if (!s || !/^[A-Za-z0-9_-]+$/.test(s)) throw new Error('invalid base64url');
-  const padded = s.replace(/-/g, '+').replace(/_/g, '/');
-  const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
+export { b64urlEncode, b64urlDecode };
+
+const MAX_RECORD_PAYLOAD_BYTES = 4079; // 4096 - 1 byte delimiter - 16 byte GCM tag
 
 const encoder = new TextEncoder();
 
@@ -117,7 +106,15 @@ async function hkdf(ikm, salt, info, bits) {
 export async function encryptPayload(subscription, payload) {
   const uaPublic = b64urlDecode(subscription.keys.p256dh);
   const authSecret = b64urlDecode(subscription.keys.auth);
-  const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  let uaKey;
+  try {
+    uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  } catch (err) {
+    // Tag corrupt subscriber keys separately from server VAPID DataErrors so
+    // the cron never deletes valid subscriptions on a server secret typo.
+    if (err && typeof err === 'object') err.subscriberKeyInvalid = true;
+    throw err;
+  }
   const ephemeral = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', ephemeral.publicKey));
   const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, ephemeral.privateKey, 256));
@@ -129,6 +126,9 @@ export async function encryptPayload(subscription, payload) {
   const nonce = await hkdf(prk, salt, encoder.encode('Content-Encoding: nonce\0'), 96);
 
   const body = typeof payload === 'string' ? encoder.encode(payload) : new Uint8Array(payload);
+  if (body.byteLength > MAX_RECORD_PAYLOAD_BYTES) {
+    throw new RangeError(`push payload exceeds ${MAX_RECORD_PAYLOAD_BYTES} bytes`);
+  }
   const record = concat(body, new Uint8Array([2]));  // 0x02 = last record, no padding
   const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aes, record));
@@ -141,25 +141,31 @@ export async function encryptPayload(subscription, payload) {
   return concat(header, ciphertext);
 }
 
-/** VAPID JWT (ES256) for one push-service origin. */
-export async function vapidToken(endpoint, privateKey, subject, now = Math.floor(Date.now() / 1000), publicKey = '') {
-  if (!publicKey) throw new Error('VAPID publicKey is required');
-  const aud = new URL(endpoint).origin;
-  const header = b64urlEncode(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const claims = b64urlEncode(encoder.encode(JSON.stringify({ aud, exp: now + 12 * 60 * 60, sub: subject })));
-  const signingInput = encoder.encode(`${header}.${claims}`);
+/** Import the VAPID P-256 signing key once per batch or request. */
+export async function importVapidKey(publicKey, privateKey) {
+  if (!publicKey || !privateKey) throw new Error('VAPID keys are required');
   // WebCrypto will not import an EC private JWK without x and y, so they are
   // read back from the public key instead of being stored a second time.
   const pub = await crypto.subtle.importKey('raw', b64urlDecode(publicKey), { name: 'ECDH', namedCurve: 'P-256' }, true, []);
   const exported = await crypto.subtle.exportKey('jwk', pub);
   const jwk = { kty: 'EC', crv: 'P-256', d: privateKey, x: exported.x, y: exported.y };
-  const key = await crypto.subtle.importKey(
+  return crypto.subtle.importKey(
     'jwk',
     jwk,
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
     ['sign'],
   );
+}
+
+/** VAPID JWT (ES256) for one push-service origin. */
+export async function vapidToken(endpoint, privateKey, subject, now = Math.floor(Date.now() / 1000), publicKey = '', signingKey = null) {
+  if (!publicKey) throw new Error('VAPID publicKey is required');
+  const aud = new URL(endpoint).origin;
+  const header = b64urlEncode(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const claims = b64urlEncode(encoder.encode(JSON.stringify({ aud, exp: now + 12 * 60 * 60, sub: subject })));
+  const signingInput = encoder.encode(`${header}.${claims}`);
+  const key = signingKey ?? await importVapidKey(publicKey, privateKey);
   const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, signingInput));
   return `${header}.${claims}.${b64urlEncode(signature)}`;
 }
@@ -168,10 +174,15 @@ export async function vapidToken(endpoint, privateKey, subject, now = Math.floor
  * Send one notification. Returns the push service status: 201/202 is a
  * delivery, 404/410 means the subscription is dead and should be deleted.
  */
-export async function sendPush(subscription, payload, { publicKey, privateKey, subject }, fetchImpl = fetch) {
+export async function sendPush(subscription, payload, { publicKey, privateKey, subject, signingKey = null, tokenCache = null }, fetchImpl = fetch) {
   if (!isPushEndpoint(subscription?.endpoint)) throw new Error('invalid push endpoint');
   const body = await encryptPayload(subscription, payload);
-  const token = await vapidToken(subscription.endpoint, privateKey, subject, undefined, publicKey);
+  const aud = new URL(subscription.endpoint).origin;
+  let token = tokenCache?.get(aud);
+  if (!token) {
+    token = await vapidToken(subscription.endpoint, privateKey, subject, undefined, publicKey, signingKey);
+    tokenCache?.set(aud, token);
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {

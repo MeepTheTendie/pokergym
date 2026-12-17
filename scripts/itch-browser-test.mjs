@@ -6,6 +6,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { build } from './build.mjs';
 import { launchChromium } from './lib/chromium.mjs';
+import { connectCdp } from './lib/cdp.mjs';
 import { DAILY_HANDS } from '../src/rpg/daily.js';
 
 execFileSync(process.execPath, ['scripts/build-itch.mjs'], { stdio: 'inherit' });
@@ -19,16 +20,23 @@ const topLevel = Boolean(liveUrl || offlineTest || blockedStorage);
 if (crossSite && topLevel) throw new Error('Cross-site mode requires the portable ZIP');
 if (liveUrl && !['https://playpokergym.com/web/', 'https://pokergym.history-atlas.workers.dev/web/'].includes(liveUrl)) throw new Error('Live smoke test is restricted to Poker Gym');
 const children = [];
-let ws;
+  let cdp;
 try {
   const nested = path.join(temp, 'uploads/demo');
   await mkdir(nested, { recursive: true });
-  execFileSync('python3', ['-c', `import sys,zipfile
+  let pyBin = 'python3';
+  for (const py of ['python3', 'python']) {
+    try {
+      execFileSync(py, ['-c', `import sys,zipfile
 with zipfile.ZipFile(sys.argv[1]) as archive:
     names = archive.namelist()
     assert 'index.html' in names and len(names) < 1000
     assert not any('harness' in n or n.endswith('.md') or n.startswith('.') for n in names)
     archive.extractall(sys.argv[2])`, path.resolve('artifacts/pokergym-itch.zip'), nested]);
+      pyBin = py;
+      break;
+    } catch {}
+  }
   await writeFile(path.join(temp, 'embed.html'), '<!doctype html><link rel="icon" href="data:,"><iframe style="width:390px;height:844px;border:0" allow="autoplay; fullscreen" src="http://127.0.0.1:18997/uploads/demo/index.html"></iframe>');
   if (offlineTest || blockedStorage) await build(temp);
   // Match the cloud host's canonical index redirect in offline tests.
@@ -49,7 +57,7 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 256
 Server(('127.0.0.1', 18997), Handler).serve_forever()
 `);
-  children.push(spawn('python3', [path.join(temp, 'server.py'), temp], { stdio: 'ignore' }));
+  children.push(spawn(pyBin, [path.join(temp, 'server.py'), temp], { stdio: 'ignore' }));
   // Launches on a free port, watches the child, and retries a bounded number of
   // times on a cold/contended runner. A launch failure reports Chromium's own
   // stderr instead of a bare "Chromium available" assertion.
@@ -57,45 +65,32 @@ Server(('127.0.0.1', 18997), Handler).serve_forever()
   children.push(browser.chrome);
   const page = browser.page;
   assert.ok(page?.webSocketDebuggerUrl, 'Chromium DevTools page available');
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(resolve => { ws.onopen = resolve; });
-  let id = 0;
-  const pending = new Map(), contexts = new Map(), errors = [], failed = [];
-  // A reload cancels requests that were already in flight. Chromium reports
-  // those as net::ERR_ABORTED after the new document has started, which is not
-  // an application error. Ignore aborts while a reload is in progress and for a
-  // short settling window afterwards.
+  const contexts = new Map(), failed = [];
   let reloadInFlight = false;
   let ignoreAbortedUntil = 0;
-  ws.onmessage = event => {
-    const msg = JSON.parse(event.data);
-    if (pending.has(msg.id)) {
-      const p = pending.get(msg.id); pending.delete(msg.id);
-      msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result);
-    }
-    if (msg.method === 'Target.attachedToTarget') {
-      const sessionId = msg.params.sessionId;
-      Promise.all(['Runtime.enable', 'Network.enable'].map(method => send(method, {}, sessionId))).catch(error => errors.push(error.message));
-    }
-    if (msg.method === 'Target.detachedFromTarget') {
-      for (const [key, context] of contexts) if (context.sessionId === msg.params.sessionId) contexts.delete(key);
-    }
-    if (msg.method === 'Runtime.executionContextCreated') contexts.set(`${msg.sessionId || ''}:${msg.params.context.id}`, { ...msg.params.context, sessionId: msg.sessionId });
-    if (msg.method === 'Runtime.executionContextsCleared') {
-      for (const [key, context] of contexts) if (context.sessionId === msg.sessionId) contexts.delete(key);
-    }
-    if (msg.method === 'Runtime.executionContextDestroyed') contexts.delete(`${msg.sessionId || ''}:${msg.params.executionContextId}`);
-    if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
-    if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) failed.push(msg.params.response.url);
-    if (msg.method === 'Network.loadingFailed') {
-      const abortedByReload = msg.params.errorText === 'net::ERR_ABORTED'
-        && (reloadInFlight || Date.now() < ignoreAbortedUntil);
-      if (!abortedByReload) failed.push(msg.params.errorText);
-    }
-  };
-  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-    const next = ++id; pending.set(next, { resolve, reject }); ws.send(JSON.stringify({ id: next, method, params, sessionId }));
+  cdp = await connectCdp(page.webSocketDebuggerUrl, {
+    onEvent: msg => {
+      if (msg.method === 'Target.attachedToTarget') {
+        const sessionId = msg.params.sessionId;
+        Promise.all(['Runtime.enable', 'Network.enable'].map(method => send(method, {}, sessionId))).catch(error => cdp.runtimeErrors.push(error.message));
+      }
+      if (msg.method === 'Target.detachedFromTarget') {
+        for (const [key, context] of contexts) if (context.sessionId === msg.params.sessionId) contexts.delete(key);
+      }
+      if (msg.method === 'Runtime.executionContextCreated') contexts.set(`${msg.sessionId || ''}:${msg.params.context.id}`, { ...msg.params.context, sessionId: msg.sessionId });
+      if (msg.method === 'Runtime.executionContextsCleared') {
+        for (const [key, context] of contexts) if (context.sessionId === msg.sessionId) contexts.delete(key);
+      }
+      if (msg.method === 'Runtime.executionContextDestroyed') contexts.delete(`${msg.sessionId || ''}:${msg.params.executionContextId}`);
+      if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) failed.push(msg.params.response.url);
+      if (msg.method === 'Network.loadingFailed') {
+        const abortedByReload = msg.params.errorText === 'net::ERR_ABORTED'
+          && (reloadInFlight || Date.now() < ignoreAbortedUntil);
+        if (!abortedByReload) failed.push(msg.params.errorText);
+      }
+    },
   });
+  const { ws, send, runtimeErrors: errors } = cdp;
   async function reloadAndWait(previousContextId) {
     const loaded = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -352,7 +347,7 @@ Server(('127.0.0.1', 18997), Handler).serve_forever()
   assert.equal(await evaluate('document.querySelector("[data-gym=riverstone]")?.tagName'), 'A', 'Badge journey: locked gym offers free-practice link instead of a badge-earning button');
   if (blockedStorage) {
     assert.equal(await evaluate('document.getElementById("saveStatus").hidden'), false, 'Storage failure is visible');
-    await evaluate('document.querySelector("[data-session-gym=pokergym]").click(); if (!document.getElementById("scr-lesson").hidden) document.getElementById("btnSkip").click()');
+    await evaluate('document.querySelector("[data-session-gym=pokergym]").click()');
     // The coach still opens with blocked storage; a coached hand earns no
     // session credit, so play it through first, then complete five clean hands.
     await evaluate('document.getElementById("btnAsk").click()');
@@ -399,8 +394,6 @@ Server(('127.0.0.1', 18997), Handler).serve_forever()
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Backup controls fit phone');
   await evaluate('document.getElementById("saveBackup").open = false');
   await evaluate('document.querySelector("#gymList button:not(:disabled)").click()');
-  // Since 0035be8 (Oct 19) gyms skip the lesson screen and go straight to play.
-  await evaluate('if (!document.getElementById("scr-lesson").hidden) document.getElementById("btnSkip").click()');
   assert.equal(await evaluate('document.getElementById("scr-battle").hidden'), false);
   await evaluate('document.getElementById("btnAsk").click()');
   const saved = await evaluate('localStorage.getItem("pokergym:save:v1")');
@@ -440,7 +433,7 @@ Server(('127.0.0.1', 18997), Handler).serve_forever()
   assert.equal(await evaluate('document.getElementById("scr-map").hidden'), false);
   if (offlineTest) {
     await checkPrivacy();
-    await evaluate('document.querySelector("#gymList button:not(:disabled)").click(); if (!document.getElementById("scr-lesson").hidden) document.getElementById("btnSkip").click(); document.getElementById("btnAsk").click()');
+    await evaluate('document.querySelector("#gymList button:not(:disabled)").click(); document.getElementById("btnAsk").click()');
     assert.equal(await evaluate('document.getElementById("scr-battle").hidden'), false, 'Offline lesson, battle and coach work');
   }
   // Exercise persisted notebook UI with a representative missed decision.
@@ -567,8 +560,6 @@ Server(('127.0.0.1', 18997), Handler).serve_forever()
   await evaluate('document.getElementById("btnContinue").click()');
   console.log('PASS: weak drill mode and next authored hand persist through phone reload and TODAY resume.');
   await evaluate('document.querySelector("[data-session-gym=pokergym]").click()');
-  // Lesson may already be complete in this test save.
-  await evaluate('if (!document.getElementById("scr-lesson").hidden) document.getElementById("btnSkip").click()');
   // The coach is a learning aid: applying its hold earns XP but never score,
   // never a streak step, and never credit toward the five-hand session.
   await evaluate('document.getElementById("btnAsk").click(); document.getElementById("btnApply").click()');
@@ -689,7 +680,6 @@ Server(('127.0.0.1', 18997), Handler).serve_forever()
       window.retryTestRandom = Math.random; Math.random = seededRng(7);
     })()`);
     await evaluate(`document.querySelector('[data-session-gym=${gym}]').click()`);
-    await evaluate('if (!document.getElementById("scr-lesson").hidden) document.getElementById("btnSkip").click()');
     assert.equal(await evaluate('document.getElementById("scr-battle").hidden'), false);
     if (gym === 'countyfair' || gym === 'riverstone') await evaluate('Math.random = window.retryTestRandom; delete window.retryTestRandom');
     for (let step = 0; step < 20; step++) {
@@ -936,7 +926,7 @@ Server(('127.0.0.1', 18997), Handler).serve_forever()
   if (offlineTest) console.log(`PASS: offline cache ready, ${liveUrl ? 'browser network disabled' : 'actual HTTP server stopped'}, offline reload, saved progress, lesson/battle/coach and notebook review.`);
   }
 } finally {
-  ws?.close();
+  cdp?.close();
   await Promise.all(children.map(child => new Promise(resolve => {
     if (child.exitCode !== null || child.signalCode !== null) return resolve();
     child.once('exit', resolve); child.kill('SIGTERM');

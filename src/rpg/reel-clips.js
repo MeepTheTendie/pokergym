@@ -414,5 +414,5 @@ export function reelClipFor(id) {
 }
 
 export function reelClipIds() {
-  return Object.keys(PAIRS).map(n => `p${n}`);
+  return [...Object.keys(PAIRS).map(n => `p${n}`), ...Object.keys(SLUGS)];
 }

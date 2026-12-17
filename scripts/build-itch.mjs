@@ -57,13 +57,22 @@ try {
     .replace('<link rel="manifest" href="manifest.webmanifest">', '<base href="./web/">'));
   await mkdir(path.join(root, 'artifacts'), { recursive: true });
   // zipfile overwrites the archive rather than keeping removed files from old builds.
-  execFileSync('python3', ['-c', `import pathlib, sys, zipfile
+  const zipPy = `import pathlib, sys, zipfile
 root = pathlib.Path(sys.argv[1])
 with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as archive:
     for file in sorted(root.rglob('*')):
         if file.is_file():
             archive.write(file, file.relative_to(root).as_posix())
-`, staging, path.join(root, 'artifacts/pokergym-itch.zip')]);
+`;
+  let zipped = false;
+  for (const py of ['python3', 'python']) {
+    try {
+      execFileSync(py, ['-c', zipPy, staging, path.join(root, 'artifacts/pokergym-itch.zip')]);
+      zipped = true;
+      break;
+    } catch {}
+  }
+  if (!zipped) throw new Error('python3/python is required to build artifacts/pokergym-itch.zip');
   console.log('Built artifacts/pokergym-itch.zip (free browser demo; no checkout).');
 } finally {
   await rm(staging, { recursive: true, force: true });

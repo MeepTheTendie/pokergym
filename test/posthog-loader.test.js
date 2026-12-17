@@ -37,7 +37,7 @@ function setupLoader(search, ls = makeStorage()) {
           init: () => {},
           register: (attr) => registered.push(attr),
           capture: (name, props) => events.push([name, props || {}]),
-          identify: (id, props) => identified.push([id, props]),
+          identify: (id, props, setOnce) => identified.push([id, props, setOnce]),
         };
         windowObj.__pgAnalyticsReady = true;
         if (typeof s.onload === 'function') s.onload();
@@ -76,11 +76,13 @@ test('display_mode super property is registered', () => {
   assert.equal(registered[0].display_mode, 'browser');
 });
 
-test('first-touch UTMs are set once via $set_once', () => {
+test('first-touch UTMs are set once via $set_once (3rd identify arg)', () => {
   const { identified } = setupLoader('?ref=share&sh=x&utm_source=yt&utm_medium=social&utm_campaign=c1&utm_content=ad');
   assert.ok(identified.length > 0);
-  const props = identified[0][1];
-  assert.deepEqual(props.$set_once, {
+  const [id, props, setOnce] = identified[0];
+  assert.equal(id, 'pg_uuid-1');
+  assert.equal(props.$set_once, undefined);
+  assert.deepEqual(setOnce, {
     utm_source: 'yt',
     utm_medium: 'social',
     utm_campaign: 'c1',
@@ -94,10 +96,10 @@ test('surrounding whitespace on utm_content is trimmed before recording', () => 
   // cleanCampaign still normalizes values that reach the person profile.
   const { identified } = setupLoader('?utm_source=ig&utm_medium=reel&utm_campaign=hooktest1112&utm_content=%20ig-bio%20');
   assert.ok(identified.length > 0);
-  const props = identified[0][1];
-  assert.equal(props.$set_once.utm_content, 'ig-bio');
-  assert.equal(props.$set_once.utm_source, 'ig');
-  assert.equal(props.$set_once.utm_campaign, 'hooktest1112');
+  const setOnce = identified[0][2];
+  assert.equal(setOnce.utm_content, 'ig-bio');
+  assert.equal(setOnce.utm_source, 'ig');
+  assert.equal(setOnce.utm_campaign, 'hooktest1112');
 });
 
 test('a trailing backtick on utm_content marks a crew test visit', () => {

@@ -20,7 +20,7 @@ export const CLASSES = [
     accent: '#7aa2f7',
     biases: { [STATS.FOCUS]: 3, [STATS.READ]: 1, [STATS.NERVE]: 0 },
     growth: { [STATS.FOCUS]: 1.4, [STATS.READ]: 1.1, [STATS.NERVE]: 0.8 },
-    perk: 'Correct plays pay 40% more XP.',
+    perk: 'Focus growth boosts correct-play XP (~96% bonus).',
   },
   {
     id: 'dealer',
@@ -31,7 +31,7 @@ export const CLASSES = [
     accent: '#f8a24b',
     biases: { [STATS.NERVE]: 3, [STATS.FOCUS]: 1, [STATS.READ]: 0 },
     growth: { [STATS.FOCUS]: 0.8, [STATS.READ]: 1.0, [STATS.NERVE]: 1.5 },
-    perk: 'Correct plays pay 40% more XP.',
+    perk: 'Focus growth scales correct-play XP (~12% bonus).',
   },
   {
     id: 'countess',
@@ -53,7 +53,7 @@ export const CLASSES = [
     accent: '#6ee7b7',
     biases: { [STATS.FOCUS]: 2, [STATS.NERVE]: 1, [STATS.READ]: 1 },
     growth: { [STATS.FOCUS]: 1.3, [STATS.READ]: 1.2, [STATS.NERVE]: 1.0 },
-    perk: 'Correct plays pay 40% more XP.',
+    perk: 'Focus growth boosts correct-play XP (~82% bonus).',
   },
 ];
 

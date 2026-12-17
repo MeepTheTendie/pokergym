@@ -4,10 +4,9 @@
 // `chromium` shim on PATH. Each check runs with a timeout and the run fails
 // if any step fails.
 import { spawnSync, spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { findChromium } from './lib/chromium.mjs';
 
 const steps = [
   ['unit', ['scripts/run-tests.mjs', 'test'], { browser: false }],
@@ -42,16 +41,33 @@ if (!selected.length) {
   process.exit(1);
 }
 
-const which = (b) => { try { return execFileSync('which', [b], { encoding: 'utf8' }).trim(); } catch { return null; } };
 const env = { ...process.env };
 const needsChromium = selected.some(([, , opts = {}]) => opts.browser !== false);
-if (needsChromium && !which('chromium')) {
-  const chrome = which('google-chrome') || which('chromium-browser') || which('google-chrome-stable');
+if (needsChromium) {
+  const chrome = findChromium();
   if (!chrome) { console.error(`test:${group}: no chromium/chrome found; browser checks cannot run.`); process.exit(1); }
-  const shim = mkdtempSync(path.join(tmpdir(), 'pg-chromium-'));
-  symlinkSync(chrome, path.join(shim, 'chromium'));
-  env.PATH = `${shim}:${env.PATH}`;
+  env.CHROME_BIN = chrome;
 }
+
+const STATIC_SERVER = `
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+const root = path.resolve(process.argv[2] || '.');
+const port = Number(process.argv[1]);
+const MIME = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.woff2':'font/woff2','.webmanifest':'application/manifest+json','.xml':'application/xml','.txt':'text/plain' };
+http.createServer((req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  let target = path.join(root, p === '/' ? 'index.html' : p);
+  if (!target.startsWith(root)) { res.writeHead(403).end(); return; }
+  try {
+    if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, 'index.html');
+    const data = fs.readFileSync(target);
+    res.writeHead(200, { 'content-type': MIME[path.extname(target)] || 'application/octet-stream' });
+    res.end(data);
+  } catch { res.writeHead(404).end(); }
+}).listen(port, '127.0.0.1');
+`;
 
 // Node 20 needs a flag for the global WebSocket the browser checks use.
 const nodeFlags = typeof WebSocket === 'undefined' ? ['--experimental-websocket'] : [];
@@ -59,14 +75,14 @@ const results = [];
 for (const [name, args, opts = {}] of selected) {
   let server;
   if (opts.serve) {
-    server = spawn('python3', ['-m', 'http.server', '8899', '--bind', '127.0.0.1'], { stdio: 'ignore' });
-    await sleep(800);
+    server = spawn(process.execPath, ['--input-type=module', '-e', STATIC_SERVER, '8899', '.'], { stdio: 'ignore' });
+    await sleep(400);
   }
   if (opts.serveDist) {
     // The weekly pack is checked as shipped: build dist, then serve it.
     execFileSync(process.execPath, ['scripts/build.mjs'], { stdio: 'inherit' });
-    server = spawn('python3', ['-m', 'http.server', String(opts.serveDist), '--bind', '127.0.0.1'], { cwd: 'dist', stdio: 'ignore' });
-    await sleep(800);
+    server = spawn(process.execPath, ['--input-type=module', '-e', STATIC_SERVER, String(opts.serveDist), 'dist'], { stdio: 'ignore' });
+    await sleep(400);
   }
   const t = Date.now();
   const r = spawnSync(process.execPath, [...nodeFlags, ...args], { stdio: 'inherit', env: { ...env, ...(opts.env ?? {}) }, timeout: 300_000 });

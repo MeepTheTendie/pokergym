@@ -42,7 +42,7 @@ for (const event of ['pointerdown', 'touchend', 'click', 'keydown']) {
   window.addEventListener(event, () => audio.unlock(), { capture: true, passive: true });
 }
 document.addEventListener('click', event => {
-  const target = event.target.closest?.('button');
+  const target = event.target?.closest?.('button:not(:disabled)');
   if (!target || target.id === 'btnSound' || target.id === 'btnHaptics') return;
   audio.sfx(target.classList.contains('primary') ? 'confirm' : 'blip');
 });

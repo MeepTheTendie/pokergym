@@ -1815,7 +1815,7 @@
           }
         ]
       },
-      "explanation": "Four of a kind already pays; drop the fifth card to chase a better kicker. Holding Js, Jh, Jd, Jc returns 25.000 credits per coin."
+      "explanation": "Four of a kind already pays; holding all four locks in the payout. Holding Js, Jh, Jd, Jc returns 25.000 credits per coin."
     },
     {
       "id": "vp96-14",
